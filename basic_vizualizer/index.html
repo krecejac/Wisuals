@@ -11,6 +11,16 @@
     <script src="visualizer.js"></script>
 </head>
 <body onload='main()'>
+    <div id="controls">
+        <div class="control-row">
+            <label class="file-label">
+                <span>Audio file (mp3/wav):</span>
+                <input type="file" id="audioFile" accept="audio/mpeg,audio/mp3,audio/wav">
+            </label>
+            <button id="micButton" type="button">Use microphone</button>
+        </div>
+        <div id="inputStatus">Input: microphone (default)</div>
+    </div>
     <canvas id="myCanvas"></canvas>
 </body>
 </html>

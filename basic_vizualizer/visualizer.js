@@ -4,6 +4,7 @@ function main(){
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
 
+    // One radial bar that eases toward the current audio magnitude.
     class Bar {
         constructor(angle, innerRadius, thickness, color, maxLength){
             this.angle = angle;
@@ -28,7 +29,21 @@ function main(){
             context.restore();
         }
     }
-    const microphone = new Microphone();
+    const statusElement = document.getElementById('inputStatus');
+    const fileInput = document.getElementById('audioFile');
+    const micButton = document.getElementById('micButton');
+    const audioInput = new AudioInput(statusElement);
+
+    fileInput.addEventListener('change', function(event){
+        const file = event.target.files[0];
+        audioInput.useFile(file);
+    });
+
+    micButton.addEventListener('click', function(){
+        fileInput.value = '';
+        audioInput.setupMicrophone();
+    });
+
     let bars = [];
     const barCount = 128;
 
@@ -36,8 +51,8 @@ function main(){
         bars = [];
         const availableSpace = Math.min(canvas.width, canvas.height);
         const innerRadius = availableSpace * 0.15;
-        const maxLength = availableSpace * 2.5;
-        const thickness = Math.max(2, availableSpace * 0.004);
+        const maxLength = availableSpace * 1.5;
+        const thickness = Math.max(2, availableSpace * 0.007);
         for (let i = 0; i < barCount; i++){
             const angle = (i / barCount) * Math.PI * 2;
             const color = `hsl(${(i / barCount) * 360}, 90%, 60%)`;
@@ -55,14 +70,15 @@ function main(){
     window.addEventListener('resize', handleResize);
 
     function animate(){
-        if( microphone.initialized){
+        if( audioInput.initialized){
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            const samples = microphone.getSamples();
+            const samples = audioInput.getSamples();
             bars.forEach(function(bar, i){
                 bar.update(samples[i] || 0);
                 bar.draw(ctx, canvas.width / 2, canvas.height / 2);
             });
         }
+        // Keep rendering even when input is silent to respond instantly when sound resumes.
         requestAnimationFrame(animate);
     }
     animate();
