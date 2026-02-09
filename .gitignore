@@ -1,0 +1,32 @@
+# --- LaTeX - Základní pomocné soubory ---
+*.aux
+*.log
+*.toc
+*.out
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+
+# --- LaTeX - Seznamy (obrázky, tabulky, kód) ---
+*.lof
+*.lot
+*.lol
+
+# --- Bibliografie (Biber a BibLaTeX) ---
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+
+# --- XeLaTeX specifické ---
+*.xdv
+
+# --- Výstupní soubory ---
+# Na FITu se zdrojáky a PDF odevzdávají odděleně, 
+# v Gitu PDF většinou nechceš, protože se mění s každým uložením.
+*.pdf
+
+# --- VS Code a LaTeX Workshop ---
+.vscode/
+# Pokud používáš outDir nastavení:
+out/
