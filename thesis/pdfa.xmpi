@@ -58,7 +58,7 @@
    </pdfaExtension:schemas> 
   </rdf:Description> 
   <rdf:Description rdf:about="" xmlns:pdf="http://ns.adobe.com/pdf/1.3/"> 
-   <pdf:Producer>XeTeX</pdf:Producer> 
+   <pdf:Producer>LuaTeX</pdf:Producer> 
   </rdf:Description> 
   <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"> 
    <dc:format>application/pdf</dc:format> 
@@ -77,9 +77,9 @@
   </rdf:Description> 
   <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/"> 
    <xmp:CreatorTool>LaTeX with hyperref</xmp:CreatorTool> 
-   <xmp:ModifyDate>2018-10-28T07:54:45+10:00</xmp:ModifyDate> 
-   <xmp:CreateDate>2018-10-28T07:54:45+10:00</xmp:CreateDate> 
-   <xmp:MetadataDate>2018-10-28T07:54:45+10:00</xmp:MetadataDate> 
+   <xmp:ModifyDate>2026-02-09T11:32:03+01:00</xmp:ModifyDate> 
+   <xmp:CreateDate>2026-02-09T11:32:03+01:00</xmp:CreateDate> 
+   <xmp:MetadataDate>2026-02-09T11:32:03+01:00</xmp:MetadataDate> 
   </rdf:Description> 
   <rdf:Description rdf:about="" xmlns:xmpRights = "http://ns.adobe.com/xap/1.0/rights/"> 
    <xmpRights:Marked>True</xmpRights:Marked>
@@ -87,7 +87,7 @@
   </rdf:Description> 
   <rdf:Description rdf:about="" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"> 
    <xmpMM:DocumentID>uuid:96D67445-61F5-E364-BCF7-8EE24D7A47B8</xmpMM:DocumentID> 
-   <xmpMM:InstanceID>uuid:7774A286-A720-8E64-1054-BE7A699F509A</xmpMM:InstanceID> 
+   <xmpMM:InstanceID>uuid:F12697BD-F6A0-6AC1-416A-E26D48D44063</xmpMM:InstanceID> 
   </rdf:Description> 
  </rdf:RDF> 
 </x:xmpmeta> 
