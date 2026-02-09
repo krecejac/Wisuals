@@ -1,0 +1,18 @@
+# LaTeX pomocné soubory
+thesis/*.aux
+thesis/*.log
+thesis/*.toc
+thesis/*.out
+thesis/*.synctex.gz
+thesis/*.fdb_latexmk
+thesis/*.fls
+thesis/*.lof
+thesis/*.lot
+thesis/*.bbl
+thesis/*.blg
+thesis/*.xdv
+thesis/*.pdf
+thesis/*.xmpi
+
+# Složky
+thesis/text/*.aux
