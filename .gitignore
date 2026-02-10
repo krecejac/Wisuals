@@ -1,18 +1,21 @@
-# LaTeX pomocné soubory
-thesis/*.aux
-thesis/*.log
-thesis/*.toc
-thesis/*.out
-thesis/*.synctex.gz
-thesis/*.fdb_latexmk
-thesis/*.fls
-thesis/*.lof
-thesis/*.lot
-thesis/*.bbl
-thesis/*.blg
-thesis/*.xdv
-thesis/*.pdf
-thesis/*.xmpi
+# --- LaTeX pomocné soubory (kdekoliv v projektu) ---
+*.aux
+*.log
+*.toc
+*.out
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+*.lof
+*.lol
+*.lot
+*.bbl
+*.blg
+*.xdv
+*.xmpi
+*.bcf
+*.run.xml
 
-# Složky
-thesis/text/*.aux
+# --- VS Code a editor ---
+.vscode/
+.DS_Store
