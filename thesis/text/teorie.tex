@@ -1,0 +1,83 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% KAPITOLA 1: TEORETICKA VYCHODISKA A ANALÝZA SIGNÁLU
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Teoretická východiska a analýza signálu}
+\label{chap:teorie}
+
+Z fyzikálního hlediska definujeme zvuk jako mechanické vlnění v látkovém prostředí, které vzniká chvěním pružných těles. Vnímáme jej pomocí našeho sluchového vjemu jako změny v akustickém tlaku \cite{reichl:fyzika}. V kontextu této práce je zvuk chápán jako primární vstupní informace, kterou je nutné transformovat do podoby vhodné pro výpočetní techniku. Tato transformace vyžaduje přechod od spojitého (analogového) vlnění k jeho diskrétní (digitální) reprezentaci. 
+
+% =======================================================================
+% 1. DIGITÁLNÍ REPREZENTACE
+% =======================================================================
+\section{Reprezentace digitálního zvuku}
+\label{sec:digitalni-zvuk}
+
+Aby mohl být akustický podnět analyzován v reálném čase ve webovém prohlížeči, musí projít procesem digitalizace. Ten spočívá v transformaci spojitého analogového průběhu na diskrétní číselnou řadu prostřednictvím vzorkování a kvantování \cite{hoskova2020}. Tímto krokem se fyzikální vlnění stává datovým tokem, se kterým mohou pracovat algoritmy pro analýzu hudby.
+
+\subsection{Vzorkování (Sampling)}
+\label{subsec:vzorkovani}
+
+Vzorkování je proces, při kterém dochází k rozdělení spojitého analogového signálu na jednotlivé body, tedy vzorky. Celý princip si lze představit jako pozorování průběhu signálu skrze velmi úzkou štěrbinu v konkrétních časových okamžicích. V daný moment tak nevidíme celý plynulý průběh vlny, ale pouze jednu konkrétní hodnotu její okamžité amplitudy. 
+
+To, jak často se přes tuto pomyslnou štěrbinu na signál podíváme, určuje \textbf{vzorkovací frekvence} ($f_s$), která se udává v jednotkách Hertz (Hz). Tato jednotka v kontextu digitalizace vyjadřuje počet opakování celého vlnového cyklu – tedy cesty od jednoho vrcholu vlny k následujícímu – za jednu sekundu \cite{reichl:fyzika}.
+
+Zásadním problémem digitálního zpracování je určení minimální rychlosti tohoto "pohledu" tak, aby nedošlo k nevratné ztrátě informace o původním zvuku. Touto otázkou se zabývá \textbf{Shannon-Nyquistův teorém}. Ten stanovuje, že pro věrnou rekonstrukci musí být vzorkovací frekvence alespoň dvakrát vyšší než nejvyšší frekvence obsažená ve vstupním signálu ($f_{max}$):
+
+\begin{equation}
+    f_s \geq 2 \cdot f_{max}
+\end{equation}
+
+Pokud by tato podmínka nebyla dodržena a vzorkovali bychom příliš málo, došlo by ke zkreslení zvanému \textbf{aliasing}. V takovém případě se část informace ztratí. Jelikož lidské ucho vnímá zvuk v rozsahu přibližně 20~Hz až 20~kHz, využívají komerční zařízení standardně vzorkovací frekvenci 44,1~kHz, která bezpečně pokrývá celé slyšitelné spektrum.
+
+\subsection{Kvantování (Quantization)}
+
+Po získání konečného počtu diskrétních vzorků v čase následuje proces kvantování. Tyto vzorky jsou ještě pro zpracování počítačem nevhodné, obsahují příliš moc informací. Pro digitální zpracování je takové množství informace nevyužitelné, a proto je nutné provést diskretizaci i v úrovni amplitudy. Kvantování tedy spočívá v zaokrouhlení naměřených hodnot na nejbližší úrovně z předem definované konečné množiny. Tímto krokem získáme číselnou řadu (pole hodnot), se kterou již dokáže počítač efektivně manipulovat \cite{reichl:fyzika}.
+
+\begin{figure}[htbp]
+    \centering
+    % --- První obrázek (vlevo) ---
+    \begin{minipage}{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/Sampled_signal.png}
+        \caption*{a) Vzorkovaný signál}
+    \end{minipage}
+    \hfill
+    % --- Druhý obrázek (uprostřed) ---
+    \begin{minipage}{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/Quantized_signal.png}
+        \caption*{b) Kvantovaný signál}
+    \end{minipage}
+    \hfill
+    % --- Třetí obrázek (vpravo) ---
+    \begin{minipage}{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/Digital_signal.png}
+        \caption*{c) Digitalizovaný signál}
+    \end{minipage}
+    
+    % --- Hlavní popisek pro všechny tři ---
+    \caption{Proces digitalizace signálu: od spojitého průběhu přes vzorkování až po kvantování \cite{wiki:digitalizace}.}
+    \label{fig:proces_digitalizace}
+\end{figure}
+% =======================================================================
+% 2. FOURIEROVA TRANSFORMACE
+% =======================================================================
+\section{Analýza ve frekvenční doméně (FFT)}
+% ...
+
+% =======================================================================
+% 3. ROZDĚLENÍ PÁSEM
+% =======================================================================
+
+% =======================================================================
+% 4. DETEKCE RYTMU
+% =======================================================================
+
+% =======================================================================
+% 5. DETEKCE VÝŠKY TÓNU
+% =======================================================================
+
+% =======================================================================
+% 6. BARVA A CHARAKTER
+% =======================================================================
