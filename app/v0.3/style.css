@@ -1,0 +1,95 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none; /* Zabrání označování textu při klikání */
+}
+
+body {
+    overflow: hidden;
+    background-color: #000;
+    font-family: 'Inter', sans-serif;
+    color: white;
+}
+
+canvas {
+    display: block; /* Odstraní mezery pod canvasem */
+}
+
+/* Plovoucí ovládací panel */
+#controls {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    background: rgba(20, 20, 20, 0.8); /* Tmavší, průhledná */
+    backdrop-filter: blur(10px); /* Rozmazání pozadí za panelem */
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    z-index: 100;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    min-width: 250px;
+}
+
+/* Skrývání panelu, když není potřeba (volitelné, zatím necháme viditelné) */
+/* #controls:hover { opacity: 1; } */
+/* #controls { opacity: 0.8; } */
+
+h1 {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #888;
+    margin-bottom: 15px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding-bottom: 5px;
+}
+
+.control-group {
+    margin-bottom: 15px;
+}
+
+/* Tlačítka */
+button, .file-upload-btn {
+    display: block;
+    width: 100%;
+    padding: 10px 15px;
+    margin-bottom: 10px;
+    background: #ffffff;
+    color: #000;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+}
+
+button:hover, .file-upload-btn:hover {
+    background: #00d2ff;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 210, 255, 0.3);
+}
+
+/* Input file je ošklivý, skryjeme ho a nastylujeme label */
+input[type="file"] {
+    display: none;
+}
+
+.file-upload-btn {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+#inputStatus {
+    margin-top: 10px;
+    font-size: 12px;
+    color: #00ffcc;
+    text-align: center;
+    height: 1.2em;
+}
