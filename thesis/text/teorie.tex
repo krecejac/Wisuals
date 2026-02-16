@@ -4,7 +4,7 @@
 \chapter{Teoretická východiska a analýza signálu}
 \label{chap:teorie}
 
-Z fyzikálního hlediska definujeme zvuk jako mechanické vlnění v látkovém prostředí, které vzniká chvěním pružných těles. Vnímáme jej pomocí našeho sluchového vjemu jako změny v akustickém tlaku \cite{reichl:fyzika}. V kontextu této práce je zvuk chápán jako primární vstupní informace, kterou je nutné transformovat do podoby vhodné pro výpočetní techniku. Tato transformace vyžaduje přechod od spojitého (analogového) vlnění k jeho diskrétní (digitální) reprezentaci. 
+Z fyzikálního hlediska zdrojem zvuku je chvění pružných těles, které se přenáší do okolního prostředí a vzbuzuje v něm zvukové vlnění. Vnímáme jej pomocí našeho sluchového vjemu\cite{reichl:fyzika}. V kontextu této práce je zvuk chápán jako primární vstupní informace, kterou je nutné transformovat do podoby vhodné pro výpočetní techniku. Teprve poté na ní budou aplikovány další algoritmy pro získání užitečných hudebních dat. Tato transformace vyžaduje přechod od spojitého (analogového) vlnění k jeho diskrétní (digitální) reprezentaci.
 
 % =======================================================================
 % 1. DIGITÁLNÍ REPREZENTACE
@@ -12,22 +12,22 @@ Z fyzikálního hlediska definujeme zvuk jako mechanické vlnění v látkovém 
 \section{Reprezentace digitálního zvuku}
 \label{sec:digitalni-zvuk}
 
-Aby mohl být akustický podnět analyzován v reálném čase ve webovém prohlížeči, musí projít procesem digitalizace. Ten spočívá v transformaci spojitého analogového průběhu na diskrétní číselnou řadu prostřednictvím vzorkování a kvantování \cite{hoskova2020}. Tímto krokem se fyzikální vlnění stává datovým tokem, se kterým mohou pracovat algoritmy pro analýzu hudby.
+Než začneme zkoumat jak takový signál využít, nejdřív jej potřebujeme převést procesem digitalizace. Ta spočívá v transformaci spojitého analogového průběhu na diskrétní číselnou řadu prostřednictvím vzorkování a kvantování \cite{hoskova2020}. Tímto krokem se fyzikální vlnění stává datovým tokem, se kterým mohou pracovat algoritmy pro analýzu hudby.
 
 \subsection{Vzorkování (Sampling)}
 \label{subsec:vzorkovani}
 
-Vzorkování je proces, při kterém dochází k rozdělení spojitého analogového signálu na jednotlivé body, tedy vzorky. Celý princip si lze představit jako pozorování průběhu signálu skrze velmi úzkou štěrbinu v konkrétních časových okamžicích. V daný moment tak nevidíme celý plynulý průběh vlny, ale pouze jednu konkrétní hodnotu její okamžité amplitudy. 
+Vzorkování je proces, při kterém dochází k rozdělení spojitého analogového signálu na jednotlivé body, tedy vzorky. Celý princip si lze představit jako pozorování průběhu signálu skrze velmi úzkou štěrbinu v konkrétních časových okamžicích. V daný moment tak nevidíme celý plynulý průběh vlny, ale pouze jednu konkrétní hodnotu její okamžité amplitudy.\cite{reichl:fyzika} Tento pojem fyzikálně označuje maximální výchylku od rovnovážné polohy, kterou v kontextu digitalizace chápeme jako číselnou hodnotu reprezentující okamžitou hlasitost (tlak vzduchu či napětí)\cite{halliday2018fundamentals}.
 
-To, jak často se přes tuto pomyslnou štěrbinu na signál podíváme, určuje \textbf{vzorkovací frekvence} ($f_s$), která se udává v jednotkách Hertz (Hz). Tato jednotka v kontextu digitalizace vyjadřuje počet opakování celého vlnového cyklu – tedy cesty od jednoho vrcholu vlny k následujícímu – za jednu sekundu \cite{reichl:fyzika}.
+To, jak často se přes tuto pomyslnou štěrbinu na signál podíváme, určuje \textbf{vzorkovací frekvence} ($f_s$). Ta se udává v jednotkách Hertz (Hz), kde 1 Hz odpovídá jednomu cyklu za sekundu\cite{reichl:fyzika}. V našem případě tedy tato hodnota udává, kolik vzorků amplitudy zaznamenáme v průběhu jedné sekundy \cite{halliday2018fundamentals}.
 
-Zásadním problémem digitálního zpracování je určení minimální rychlosti tohoto "pohledu" tak, aby nedošlo k nevratné ztrátě informace o původním zvuku. Touto otázkou se zabývá \textbf{Shannon-Nyquistův teorém}. Ten stanovuje, že pro věrnou rekonstrukci musí být vzorkovací frekvence alespoň dvakrát vyšší než nejvyšší frekvence obsažená ve vstupním signálu ($f_{max}$):
+Zásadním problémem digitálního zpracování je určení minimální četnosti tohoto "pohledu" tak, aby nedošlo k nevratné ztrátě informace o původním zvuku. Touto otázkou se zabývá \textbf{Shannon-Nyquistův teorém}. Ten stanovuje, že pro věrnou rekonstrukci musí být vzorkovací frekvence alespoň dvakrát vyšší než nejvyšší frekvence obsažená ve vstupním signálu ($f_{max}$)\cite{lavry-sampling}:
 
 \begin{equation}
     f_s \geq 2 \cdot f_{max}
 \end{equation}
 
-Pokud by tato podmínka nebyla dodržena a vzorkovali bychom příliš málo, došlo by ke zkreslení zvanému \textbf{aliasing}. V takovém případě se část informace ztratí. Jelikož lidské ucho vnímá zvuk v rozsahu přibližně 20~Hz až 20~kHz, využívají komerční zařízení standardně vzorkovací frekvenci 44,1~kHz, která bezpečně pokrývá celé slyšitelné spektrum.
+Pokud by tato podmínka nebyla dodržena a vzorkovali bychom příliš málo, došlo by ke zkreslení zvanému \textbf{aliasing}. V takovém případě se část informace ztratí. Jelikož lidské ucho vnímá zvuk v rozsahu přibližně 20~Hz až 20~kHz\cite{lavry-sampling}, využívají komerční zařízení standardně vzorkovací frekvenci 44,1~kHz, která bezpečně pokrývá celé slyšitelné spektrum.
 
 \subsection{Kvantování (Quantization)}
 
@@ -63,12 +63,47 @@ Po získání konečného počtu diskrétních vzorků v čase následuje proces
 % =======================================================================
 % 2. FOURIEROVA TRANSFORMACE
 % =======================================================================
-\section{Analýza ve frekvenční doméně (FFT)}
-% ...
+\section{Analýza ve frekvenční oblasti}
+V předešlých kapitolách jsme řešili hlavně časovou oblast signálu (průběh amplitudy v čase). Ale abychom mohli hudební signál vizualizovat na základě jeho barvy a tónového složení, musíme jej převést z časové oblasti do oblasti frekvenční.
+
+\subsection{Fourierova transformace}
+Teoretickým východiskem pro práci ve frekvenční oblasti je Fourierova transformace. Tato operace převádí signál z časové domény na tzv. spektrum (zastoupení jednotlivých frekvencí).
+
+Obecná definice pro spojitou funkci $f$ (analogový signál) je definována integrálem \cite{klic2002fourierova}:
+
+\begin{equation}
+    \hat{f}(\xi) = \int_{-\infty}^{\infty} f(t) e^{-2\pi i t \xi} \mathrm{d}t
+\end{equation}
+
+Kde:
+\begin{itemize}
+    \item $f(t)$ je signál v čase $t$,
+    \item $\hat{f}(\xi)$ je obraz signálu ve frekvenčním spektru (pro frekvenci $\xi$),
+\end{itemize}
+
+V digitálním prostředí pracujeme s diskrétními vzorky, proto se v praxi využívá \textit{Diskrétní Fourierova transformace} (DFT), respektive její optimalizovaná varianta FFT (Fast Fourier Transform)\cite{hoskova2020}.
+
+Výstupem této transformace je pro každé frekvenční pásmo komplexní číslo, které nese dvě zásadní informace\cite{klic2002fourierova}:
+
+\begin{itemize}
+    \item \textbf{Magnituda (Amplituda):} Určuje sílu (hlasitost) dané frekvence ve spektru. Vypočítá se jako absolutní hodnota onoho komplexního čísla. Pro vizualizaci je to klíčový údaj, který řídí např. výšku sloupců v grafu.
+    \item \textbf{Fáze:} Určuje posun vlnění v čase. Lidské ucho je na fázové posuny u ustálených tónů méně citlivé, proto se pro základní vizualizaci spektra tento údaj často zanedbává a pracuje se pouze s magnitudou.
+\end{itemize}
+
+Princip rozkladu složitého signálu na jednoduché harmonické složky ilustruje obrázek \ref{fig:fourier-princip}.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.6\textwidth]{images/fourier_transform}
+    \caption{Princip Fourierovy transformace: Rozklad složitého časového průběhu (vlevo) na jednotlivé frekvenční složky (vpravo). Převzato z \cite{mri-questions}.}
+    \label{fig:fourier-princip}
+\end{figure}
 
 % =======================================================================
 % 3. ROZDĚLENÍ PÁSEM
 % =======================================================================
+\section{Extrakce hudebních příznaků (Music Information Retrieval)}
+\label{sec-mir}
 
 % =======================================================================
 % 4. DETEKCE RYTMU
