@@ -32,3 +32,12 @@
 .vscode/
 # Pokud používáš outDir nastavení:
 out/
+
+# Virtuální prostředí
+venv/
+env/
+.env
+
+# Zkompilované Python soubory (vznikají automaticky při spuštění)
+__pycache__/
+*.pyc
