@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Julia Fractal VJ v0.7</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; overflow: hidden; }
+
+    #startBtn {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 1rem 3rem; font-size: 1.2rem;
+      background: transparent; color: #cf6;
+      border: 2px solid #cf6; border-radius: 4px;
+      cursor: pointer; letter-spacing: 0.2em;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      transition: background 0.2s, color 0.2s;
+      z-index: 10;
+    }
+    #startBtn:hover { background: #cf6; color: #000; }
+
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <button id="startBtn">START VJ SET</button>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script src="bpm.js"></script>
+  <script src="key.js"></script>
+  <script src="beat.js"></script>
+  <script src="AudioAnalyzer.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
