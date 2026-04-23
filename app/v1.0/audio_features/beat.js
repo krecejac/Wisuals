@@ -90,6 +90,11 @@ class BeatTracker {
 
     let flux = 0;
     for (let k = 0; k < this._specSize; k++) {
+      // Clamp na DB_FLOOR — getFloatFrequencyData muze vratit -Infinity
+      // pro uplne ticho (ciste tab audio), coz by dalo diff = +Infinity
+      // a rozbilo PLP. Normalni signal je vzdycky nad -100 dB, takze
+      // tohle nezmeni beat tracking pro bezne vstupy.
+      if (spec[k] < DB_FLOOR) spec[k] = DB_FLOOR;
       const diff = spec[k] - this._prevSpec[k];
       if (diff > 0) flux += diff;
     }

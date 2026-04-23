@@ -124,7 +124,33 @@
     displayStream.getVideoTracks().forEach((t) => t.stop());
     const audioOnlyStream = new MediaStream(audioTracks);
 
-    await startAudio(audioOnlyStream);
+    // Tab audio ide pres Chromium tab-capture mixer ktery zplacne transienty.
+    // Prozenu stream pres gain + high-shelf pre-emphasis, at detektory vidi
+    // urovne podobne micu. Delam to tady, at AudioAnalyzer zustane stejny.
+    const boostedStream = boostTabStream(audioOnlyStream);
+
+    await startAudio(boostedStream);
+  }
+
+  // Tab-share only. Gain zvedne uroven, highshelf vytahne vysoke frekvence
+  // (transienty a percussion), dohromady to counter-uje tab mixer kompresi.
+  // Kontext si drzim v closure, aby ho GC nezahodil dokud hraje audio.
+  let tabBoostCtx = null;
+  function boostTabStream(stream) {
+    tabBoostCtx = new AudioContext();
+    const source = tabBoostCtx.createMediaStreamSource(stream);
+
+    const gain = tabBoostCtx.createGain();
+    gain.gain.value = 2.5;
+
+    const preEmphasis = tabBoostCtx.createBiquadFilter();
+    preEmphasis.type = 'highshelf';
+    preEmphasis.frequency.value = 3000;  // nad touto frekvenci zesiluje
+    preEmphasis.gain.value = 3;           // +3 dB na transienty (vic prepaluje highs)
+
+    const destination = tabBoostCtx.createMediaStreamDestination();
+    source.connect(gain).connect(preEmphasis).connect(destination);
+    return destination.stream;
   }
 
   // Mic path — AudioAnalyzer calls getUserMedia on its own
@@ -161,6 +187,10 @@
     // close the audio context — stops every detector that was feeding from it
     if (window.sharedAudio && window.sharedAudio.audioCtx) {
       window.sharedAudio.audioCtx.close().catch(() => {});
+    }
+    if (tabBoostCtx) {
+      tabBoostCtx.close().catch(() => {});
+      tabBoostCtx = null;
     }
     window.sharedAudio = null;
 
