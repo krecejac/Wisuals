@@ -13,7 +13,7 @@ export const CLIP_PATHS = [
   'clips/clip_07_bettyboop.mp4',
   'clips/clip_08_felix.mp4',
   'clips/clip_09_superman.mp4',
-  'clips/clip_10_popeye.mp4',
+  'clips/clip_10_steamboat.mp4',
 ];
 
 // beat-synced switching: po MIN_CLIP_MS cekame na nejblizsi beat. Kdyz
@@ -202,7 +202,7 @@ export const CLIP_TO_SHADER = [
     { primary: 4,  secondary: 6 },   // colorshift -> feedback_trails
     { primary: 8,  secondary: 6 },   // edge -> feedback_trails
   ],
-  // clip_10 popeye - dve kombinace oznacil jako best, jako opener beru
+  // clip_10 steamboat willie - dve kombinace oznacil jako best, jako opener beru
   // prvni z nich (tempo_scrub -> posterize), druhy best (feedback -> edge) dam hned pod nej
   [
     { primary: 5,  secondary: 3 },   // tempo_scrub -> posterize (TOP)
