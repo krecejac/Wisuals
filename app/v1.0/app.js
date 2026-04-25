@@ -17,11 +17,18 @@
   const appView      = document.getElementById('app');
   const moduleFrame  = document.getElementById('moduleFrame');
   const topBar       = document.getElementById('topBar');
-  const debugHud     = document.getElementById('debugHud');
+  const debugHud     = document.getElementById('featuresPanel');
   const landingError = document.getElementById('landingError');
 
   const btnTabShare   = document.getElementById('btnTabShare');
   const btnMic        = document.getElementById('btnMic');
+  const btnLoopback   = document.getElementById('btnLoopback');
+  const btnHw         = document.getElementById('btnHw');
+  const btnLaunch     = document.getElementById('btnLaunch');
+  const micPickerWrap = document.getElementById('micPickerWrap');
+  const micDeviceSel  = document.getElementById('micDevice');
+  const footPick      = document.getElementById('footPick');
+  const srcCards      = document.querySelectorAll('.src-card');
   const btnDebug      = document.getElementById('btnDebug');
   const btnFullscreen = document.getElementById('btnFullscreen');
   const btnExit       = document.getElementById('btnExit');
@@ -35,16 +42,23 @@
   const valSmoothing   = document.getElementById('valSmoothing');
   const valIntensity   = document.getElementById('valIntensity');
 
-  const hudBpm     = document.getElementById('hudBpm');
-  const hudKey     = document.getElementById('hudKey');
-  const hudChord   = document.getElementById('hudChord');
-  const hudMood    = document.getElementById('hudMood');
-  const hudMoodDot = document.getElementById('hudMoodDot');
-  const hudMoodNa  = document.getElementById('hudMoodNa');
-  const hudBass    = document.getElementById('hudBass');
-  const hudMid     = document.getElementById('hudMid');
-  const hudHigh    = document.getElementById('hudHigh');
-  const hudBeatDot = document.getElementById('hudBeatDot');
+  const hudBpm      = document.getElementById('hudBpm');
+  const hudKey      = document.getElementById('hudKey');
+  const hudChord    = document.getElementById('hudChord');
+  const hudMood     = document.getElementById('hudMood');
+  const hudMoodDot  = document.getElementById('hudMoodDot');
+  const hudMoodNa   = document.getElementById('hudMoodNa');
+  const hudBass     = document.getElementById('hudBass');
+  const hudMid      = document.getElementById('hudMid');
+  const hudHigh     = document.getElementById('hudHigh');
+  const hudRms      = document.getElementById('hudRms');
+  const hudFlux     = document.getElementById('hudFlux');
+  const hudCentroid = document.getElementById('hudCentroid');
+  const hudBeatDot  = document.getElementById('hudBeatDot');
+  // chroma is rendered as 12 vertical bars sharing a parent
+  const hudChroma   = Array.from(
+    document.querySelectorAll('#hudChroma .chroma-bar')
+  );
 
   const shaderPicker = document.getElementById('shaderPicker');
   const selPrimary   = document.getElementById('selPrimary');
@@ -70,12 +84,21 @@
   // which audio features each module actually visualises. features not used
   // by the active module show up as "n/a" in the HUD so it's clear the viz
   // isn't reacting to them (instead of a lifeless real value that does nothing)
+  // Pro kazdy modul transitive closure pouzitych priznaku - i nepris
+  // pres mezivypocty:
+  //   mood   = bpm + rms + centroid + key.isMajor + chord
+  //   bpm    = pocita se ze spectral flux (novelty function)
+  //   key    = korelace HPCP chroma vektoru s tonalitnimi profily
+  //   chord  = stejny chroma proti 24 sablonam tridi
+  // Kdyz modul cte cokoli odvozene, primo se zapocitavaji i upstream features.
+  // false => "n/a" v panelu (sedy pruh) aby bylo videt ze modul tu vec neresi.
   const MODULE_FEATURES = {
-    retro: { bpm: true,  key: true,  chord: false, mood: false, bass: true,  mid: false, high: true,  beat: true  },
-    flow:  { bpm: false, key: false, chord: true,  mood: true,  bass: true,  mid: true,  high: true,  beat: true  },
-    // video modul: tempo_scrub chce BPM, kaleidoscope arousal (z mood), colorshift
-    // dominantNote (z key), beat pouzivame na clip switch + polish flash
-    video: { bpm: true,  key: true,  chord: false, mood: true,  bass: true,  mid: true,  high: true,  beat: true  },
+    // retro: direct(bass, high, bpm, key, beat) -> +flux(via bpm) +chroma(via key)
+    retro: { bpm: true, key: true, chord: false, mood: false, bass: true, mid: false, high: true, beat: true, rms: false, flux: true, centroid: false, chroma: true },
+    // flow: pres mood + chord + flux primo -> ve vysledku vse krome mid? mid je primo. Vsechno.
+    flow:  { bpm: true, key: true, chord: true,  mood: true,  bass: true, mid: true,  high: true, beat: true, rms: true,  flux: true, centroid: true,  chroma: true },
+    // video: tempo_scrub bpm, kaleidoscope mood, colorshift key, primo flux+centroid -> taky vse
+    video: { bpm: true, key: true, chord: true,  mood: true,  bass: true, mid: true,  high: true, beat: true, rms: true,  flux: true, centroid: true,  chroma: true },
   };
 
   let currentModule = null;
@@ -94,16 +117,54 @@
     landingError.textContent = '';
   }
 
-  // Tab share — the primary path on Chromium browsers.
-  // Uses getDisplayMedia; user picks a tab and has to tick "share tab audio".
+  // Drzim si vybrany stream a zdroj dokud user neklikne SPUSTIT.
+  // Kdyz user prepne na jinou kartu, predchozi stream zavru.
+  let preparedStream = null;
+  let preparedSource = null;
+
+  function resetPrepared() {
+    if (preparedStream) {
+      preparedStream.getTracks().forEach(t => t.stop());
+    }
+    if (tabBoostCtx) {
+      tabBoostCtx.close().catch(() => {});
+      tabBoostCtx = null;
+    }
+    preparedStream = null;
+    preparedSource = null;
+    srcCards.forEach(c => {
+      c.classList.remove('selected');
+      const status = c.querySelector('.status');
+      status.textContent = status.dataset.status === 'setup' ? 'vyžaduje setup' : 'nezadáno';
+      status.classList.remove('status-ok');
+    });
+    footPick.textContent = 'nic nevybráno';
+    btnLaunch.disabled = true;
+  }
+
+  function markCardReady(sourceKey, label) {
+    srcCards.forEach(c => {
+      const isSelected = c.dataset.source === sourceKey;
+      c.classList.toggle('selected', isSelected);
+      const status = c.querySelector('.status');
+      if (isSelected) {
+        status.textContent = 'OK';
+        status.classList.add('status-ok');
+      }
+    });
+    preparedSource = sourceKey;
+    footPick.textContent = label;
+    btnLaunch.disabled = false;
+  }
+
+  // Tab share — primarni cesta na Chromium, user vybira kartu + audio.
   async function handleTabShare() {
     hideError();
+    resetPrepared();
     let displayStream;
     try {
-      // we must ask for video too even though we only care about audio —
-      // otherwise getDisplayMedia won't even offer the tab picker
       displayStream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
+        video: true,  // video je required aby Chrome nabidl picker
         audio: true,
       });
     } catch (err) {
@@ -116,20 +177,16 @@
     const audioTracks = displayStream.getAudioTracks();
     if (audioTracks.length === 0) {
       displayStream.getTracks().forEach((t) => t.stop());
-      showError('No audio in the share dialog — tick "Also share tab audio" at the bottom and try again.');
+      showError('Ve sdílení nebyl zvuk — zaškrtni "Share tab audio" ve spodní části dialogu.');
       return;
     }
 
-    // we don't need the video track, just wastes GPU. stop it.
     displayStream.getVideoTracks().forEach((t) => t.stop());
     const audioOnlyStream = new MediaStream(audioTracks);
 
-    // Tab audio ide pres Chromium tab-capture mixer ktery zplacne transienty.
-    // Prozenu stream pres gain + high-shelf pre-emphasis, at detektory vidi
-    // urovne podobne micu. Delam to tady, at AudioAnalyzer zustane stejny.
-    const boostedStream = boostTabStream(audioOnlyStream);
-
-    await startAudio(boostedStream);
+    // tab-capture mixer plaska transienty, zesilim to pred analyzou
+    preparedStream = boostTabStream(audioOnlyStream);
+    markCardReady('tab', 'sdílená záložka');
   }
 
   // Tab-share only. Gain zvedne uroven, highshelf vytahne vysoke frekvence
@@ -153,10 +210,68 @@
     return destination.stream;
   }
 
-  // Mic path — AudioAnalyzer calls getUserMedia on its own
-  async function handleMic() {
+  // Mic/loopback/hw - vsechny 3 pouzivaji getUserMedia + device picker.
+  // Rozdil je jen v mesagingu na karte, tak je resim jednou funkci.
+  async function handleDevicePick(sourceKey) {
     hideError();
-    await startAudio(null);
+    resetPrepared();
+    try {
+      // musim mit permission nez enumerateDevices, jinak devicy nemaji labely
+      const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+      probe.getTracks().forEach(t => t.stop());
+
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const mics = devices.filter(d => d.kind === 'audioinput');
+      micDeviceSel.innerHTML = mics.map((m, i) =>
+        `<option value="${m.deviceId}">${m.label || 'Vstup ' + (i + 1)}</option>`
+      ).join('');
+
+      // picker presunu do karty podle toho, na ktere se klikalo
+      const targetCard = document.querySelector(`.src-card[data-source="${sourceKey}"]`);
+      targetCard.querySelector('.src-body').appendChild(micPickerWrap);
+      micPickerWrap.classList.remove('hidden');
+
+      // rovnou otevru stream na vychozi (prvni v seznamu) device
+      await openDeviceStream(sourceKey);
+    } catch (err) {
+      showError('Nepovedlo se povolit mikrofon. Zkontroluj oprávnění v prohlížeči.');
+    }
+  }
+
+  async function openDeviceStream(sourceKey) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: { exact: micDeviceSel.value },
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl:  false,
+        },
+        video: false,
+      });
+      preparedStream = stream;
+      const label = micDeviceSel.options[micDeviceSel.selectedIndex].textContent;
+      markCardReady(sourceKey, label);
+    } catch (err) {
+      showError('Nepovedlo se otevřít vybraný vstup.');
+    }
+  }
+
+  // kdyz user zmeni device v dropdownu, prepneme stream
+  micDeviceSel.addEventListener('change', () => {
+    if (preparedSource && preparedSource !== 'tab') {
+      openDeviceStream(preparedSource);
+    }
+  });
+
+  // finalni launch - az se klikne na SPUSTIT
+  async function handleLaunch() {
+    hideError();
+    if (!preparedStream) {
+      showError('Vyber nejdřív zdroj zvuku.');
+      return;
+    }
+    await startAudio(preparedStream);
   }
 
   async function startAudio(stream) {
@@ -166,12 +281,33 @@
       showError('Audio failed to start. Check browser permissions.');
       return;
     }
+    // Hook beat events directly on the BeatTracker callback. AudioAnalyzer
+    // forwards beats to analyzer.onBeat, but moduly si ho prepisuji pro svoje
+    // efekty (smoothBeat=1, atd.), takze HUD listener tam nevydrzi. Wrappujeme
+    // to o uroven niz, aby HUD vzdy stihnul flash.
+    if (analyzer._beatTracker) {
+      const origBeatCallback = analyzer._beatTracker.onBeat;
+      analyzer._beatTracker.onBeat = () => {
+        lastBeatTime = performance.now();
+        if (origBeatCallback) origBeatCallback();
+      };
+    }
     window.sharedAudio = analyzer;
     enterApp();
   }
 
   btnTabShare.addEventListener('click', handleTabShare);
-  btnMic.addEventListener('click', handleMic);
+  btnMic.addEventListener('click', () => handleDevicePick('mic'));
+  btnLoopback.addEventListener('click', () => handleDevicePick('loopback'));
+  btnHw.addEventListener('click', () => handleDevicePick('hw'));
+  btnLaunch.addEventListener('click', handleLaunch);
+
+  // ENTER v landingu = launch
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && landingView.classList.contains('active') && !btnLaunch.disabled) {
+      handleLaunch();
+    }
+  });
 
   // ═══ view switching ══════════════════════════════════════════════════════
 
@@ -393,12 +529,69 @@
     }
   }
 
-  function setBarVal(el, used, raw255) {
+  // ─── flux sparkline (scrolling history) ──────────────────────────────────
+  // ring buffer of recent flux samples; drawn into hudFlux canvas
+  const FLUX_HISTORY_LEN = 90;
+  const fluxHistory = new Float32Array(FLUX_HISTORY_LEN);
+  let fluxHead = 0;
+  const fluxCtx = hudFlux ? hudFlux.getContext('2d') : null;
+  // student note: flux je orientacne 0..30, ale na klidu casto 0..3,
+  // takze mam dynamicky max - bere to nejvetsi z poslednich par hodnot
+  let fluxMaxRecent = 1;
+
+  function pushFlux(value) {
+    fluxHistory[fluxHead] = value;
+    fluxHead = (fluxHead + 1) % FLUX_HISTORY_LEN;
+    // adaptive scaling: max from history with floor 1, decays slowly
+    let m = 1;
+    for (let i = 0; i < FLUX_HISTORY_LEN; i++) {
+      if (fluxHistory[i] > m) m = fluxHistory[i];
+    }
+    fluxMaxRecent = fluxMaxRecent * 0.95 + m * 0.05;
+  }
+
+  function drawFluxSpark() {
+    if (!fluxCtx) return;
+    const w = hudFlux.width;
+    const h = hudFlux.height;
+    fluxCtx.clearRect(0, 0, w, h);
+    fluxCtx.fillStyle = '#d266ff';
+    const barW = w / FLUX_HISTORY_LEN;
+    for (let i = 0; i < FLUX_HISTORY_LEN; i++) {
+      // start oldest at left, newest on right
+      const idx = (fluxHead + i) % FLUX_HISTORY_LEN;
+      const v = fluxHistory[idx] / Math.max(1, fluxMaxRecent);
+      const barH = Math.max(1, v * h);
+      fluxCtx.fillRect(i * barW, h - barH, barW - 0.5, barH);
+    }
+  }
+
+  function drawFluxNa() {
+    if (!fluxCtx) return;
+    const w = hudFlux.width;
+    const h = hudFlux.height;
+    fluxCtx.clearRect(0, 0, w, h);
+    fluxCtx.fillStyle = '#1c1c22';
+    fluxCtx.fillRect(0, 0, w, h);
+    fluxCtx.fillStyle = '#555';
+    fluxCtx.font = 'italic 10px ui-monospace, monospace';
+    fluxCtx.textAlign = 'center';
+    fluxCtx.textBaseline = 'middle';
+    fluxCtx.fillText('n/a', w / 2, h / 2);
+  }
+
+  // beat indicator: timestamp of last detected beat
+  // (analyzer.onBeat callback updates this; HUD reads it each frame)
+  let lastBeatTime = 0;
+  const BEAT_FLASH_MS = 150;
+
+  // bar fill: value is normalized to range, clipped to [0, 100] %
+  function setBarVal(el, used, value, range = 255) {
     if (used) {
-      el.style.width = Math.min(100, (raw255 / 255) * 100).toFixed(0) + '%';
+      const pct = Math.min(100, Math.max(0, (value / range) * 100));
+      el.style.width = pct.toFixed(0) + '%';
       el.classList.remove('na');
     } else {
-      // full-width grey strip so the "n/a" label printed via CSS can sit centered
       el.style.width = '100%';
       el.classList.add('na');
     }
@@ -447,16 +640,74 @@
         hudMoodNa.classList.remove('hidden');
       }
 
-      setBarVal(hudBass, map.bass, features.bass);
-      setBarVal(hudMid,  map.mid,  features.mid);
-      setBarVal(hudHigh, map.high, features.high);
+      setBarVal(hudBass, map.bass, features.bass, 255);
+      setBarVal(hudMid,  map.mid,  features.mid,  255);
+      setBarVal(hudHigh, map.high, features.high, 255);
 
+      // RMS: 0..1 range, computed from band averages
+      const rms = (features.bass + features.mid + features.high) / (3 * 255);
+      setBarVal(hudRms, map.rms, rms, 1);
+
+      // Centroid: position dot on low<->high scale (centroid in Hz / 5000)
+      if (hudCentroid) {
+        if (map.centroid) {
+          hudCentroid.classList.remove('na');
+          const cFreq = features.centroid || 0;
+          const pct = Math.min(100, Math.max(0, (cFreq / 5000) * 100));
+          hudCentroid.style.left = pct.toFixed(1) + '%';
+        } else {
+          hudCentroid.classList.add('na');
+          hudCentroid.style.left = '50%';
+        }
+      }
+
+      // Flux: scrolling sparkline if used, n/a placeholder otherwise
+      if (map.flux) {
+        hudFlux.classList.remove('na');
+        pushFlux(features.flux || 0);
+        drawFluxSpark();
+      } else {
+        hudFlux.classList.add('na');
+        drawFluxNa();
+      }
+
+      // Chroma: 12 vertical bars, dominant note highlighted; n/a => gray
+      if (map.chroma && features.chroma && hudChroma.length === 12) {
+        let maxIdx = 0, maxVal = 0;
+        for (let i = 0; i < 12; i++) {
+          if (features.chroma[i] > maxVal) { maxVal = features.chroma[i]; maxIdx = i; }
+        }
+        for (let i = 0; i < 12; i++) {
+          const v = Math.min(1, Math.max(0, features.chroma[i] || 0));
+          hudChroma[i].style.height = (v * 100).toFixed(0) + '%';
+          hudChroma[i].classList.toggle('dom', i === maxIdx && maxVal > 0.05);
+          hudChroma[i].classList.remove('na');
+        }
+      } else {
+        for (const bar of hudChroma) {
+          bar.style.height = '20%';
+          bar.classList.add('na');
+          bar.classList.remove('dom');
+        }
+      }
+
+      // Beat indicator - flashes for BEAT_FLASH_MS after each detected beat.
+      // We use lastBeatTime (set by analyzer.onBeat) instead of features.isBeat
+      // because the polling read can miss the one-frame flag.
       if (map.beat) {
         hudBeatDot.classList.remove('na');
-        hudBeatDot.classList.toggle('on', !!features.isBeat);
+        const since = performance.now() - lastBeatTime;
+        if (since < BEAT_FLASH_MS) {
+          hudBeatDot.classList.add('on');
+          hudBeatDot.style.width = '100%';
+        } else {
+          hudBeatDot.classList.remove('on');
+          hudBeatDot.style.width = '20%';
+        }
       } else {
         hudBeatDot.classList.add('na');
         hudBeatDot.classList.remove('on');
+        hudBeatDot.style.width = '100%';
       }
     };
     tick();

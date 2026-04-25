@@ -274,6 +274,31 @@ kbd {
 }
 .btn2:hover { background: var(--accent-dim); }
 
+/* mic device picker (zobrazi se po povoleni mikrofonu) */
+.mic-picker {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.mic-picker.hidden { display: none; }
+.mic-picker label {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--fg-dim);
+}
+.mic-picker select {
+  flex: 1;
+  min-width: 200px;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  padding: 8px 10px;
+  background: var(--bg-panel);
+  color: var(--fg);
+  border: 1px solid var(--accent);
+}
+
 /* OS GUIDES */
 .os {
   margin-top: 20px;
@@ -537,26 +562,135 @@ input[type="range"]::-moz-range-thumb {
   padding: 6px 8px;
 }
 
-/* ═══ debug HUD ═══════════════════════════════════════════════════════════ */
-.debug-hud {
+/* ═══ Features panel ═════════════════════════════════════════════════════ */
+.features-panel {
   position: fixed;
   top: 70px;
   right: 16px;
   z-index: 40;
-  width: 200px;
-  background: rgba(10, 6, 18, 0.88);
+  width: 280px;
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  background: rgba(10, 6, 18, 0.9);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 12px 14px;
+  padding: 12px 16px 16px;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--fg);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   transition: opacity 0.3s;
   pointer-events: none;
 }
-.debug-hud.hidden { opacity: 0; }
+.features-panel.hidden { opacity: 0; }
+
+.feat-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent-hi);
+  text-align: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+
+.feat-section { padding: 6px 0 8px; }
+.feat-section + .feat-section {
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  margin-top: 6px;
+}
+.feat-section-title {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.dbg-bar-row .dbg-label { min-width: 56px; }
+.dbg-row { padding: 4px 0; }
+.dbg-bar-row { padding: 4px 0; }
+.dbg-track { height: 5px; }
+
+/* flux: scrolling sparkline; canvas paints history */
+.flux-spark {
+  flex: 1;
+  height: 22px;
+  background: var(--bg-panel-2);
+  border-radius: 2px;
+  display: block;
+}
+
+/* centroid: position-style indicator (low ── ● ── high) */
+.centroid-track {
+  position: relative;
+  height: 8px;
+  background: linear-gradient(to right,
+    rgba(102, 255, 210, 0.08) 0%,
+    rgba(102, 255, 210, 0.18) 100%);
+  overflow: visible;
+}
+.centroid-dot {
+  position: absolute;
+  top: -2px;
+  width: 4px;
+  height: 12px;
+  background: #66ffd2;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  left: 0%;
+  box-shadow: 0 0 6px rgba(102, 255, 210, 0.6);
+  transition: left 0.08s linear;
+}
+.scale-tag {
+  position: absolute;
+  top: 10px;
+  font-size: 0.54rem;
+  color: var(--fg-mute);
+  letter-spacing: 0.05em;
+  pointer-events: none;
+}
+.scale-tag.scale-lo { left: 0; }
+.scale-tag.scale-hi { right: 0; }
+
+.chroma-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+.chroma-bars {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 22px;
+}
+.chroma-bar {
+  flex: 1;
+  background: var(--bg-panel-2);
+  height: 0%;
+  min-height: 1px;
+  transition: height 0.05s, background 0.1s;
+  border-radius: 1px;
+}
+.chroma-bar.dom { background: var(--accent-hi); box-shadow: 0 0 4px var(--accent-hi); }
+.chroma-bar.na  { background: #1c1c22; opacity: 0.5; }
+.centroid-dot.na { background: #444; box-shadow: none; opacity: 0.5; }
+.flux-spark.na   { opacity: 0.5; }
+
+.beat-track { height: 8px; }
+.dbg-fill.rms     { background: #ff8a3a; }
+.dbg-fill.beat {
+  background: var(--bg-panel-2);
+  /* JS-driven decay: width drops from 100% back to 20% over ~150ms */
+  transition: width 0.15s ease-out, background 0.15s ease-out;
+}
+.dbg-fill.beat.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 
 .dbg-row {
   display: flex;
@@ -702,4 +836,287 @@ input[type="range"]::-moz-range-thumb {
 .dbg-beat-indicator.na {
   background: #1c1c22;
   opacity: 0.4;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   NOVY LANDING (karty se zdroji zvuku) - prepis stareho synthwave designu
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* landing uz neni jenom block, potrebujeme flex sloupec s footerem dole */
+#landing.view.active {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+/* horni lista - MV logo vlevo, velky glitch title vpravo */
+.land-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 28px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+}
+.land-head-left { display: flex; align-items: center; gap: 10px; }
+.brand-tag {
+  color: var(--cool);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+.head-sep { color: var(--fg-mute); }
+.head-meta { color: var(--fg-dim); }
+.land-head-right {
+  color: var(--accent-hi);
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  font-size: 0.95rem;
+  position: relative;
+}
+/* jednoduchy glitch shadow efekt ala vhs */
+.glitch::before, .glitch::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%;
+  opacity: 0.8;
+}
+.glitch::before {
+  transform: translate(-1px, 0);
+  color: var(--cool);
+  mix-blend-mode: screen;
+}
+.glitch::after {
+  transform: translate(1px, 0);
+  color: var(--accent);
+  mix-blend-mode: screen;
+}
+
+/* hlavni obsah - karty a texty */
+#landing .wrap {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 28px;
+  flex: 1;
+}
+
+/* sekcni nadpisy - "01 Zdroj zvuku" a podobne */
+.step-lbl {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--cool);
+  letter-spacing: 0.08em;
+  margin-bottom: 12px;
+}
+.step-num {
+  color: var(--accent);
+  margin-right: 8px;
+}
+
+/* tohle prepise stary .section co byl jeste pro synthwave styl */
+.section {
+  font-family: var(--font-body);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--fg);
+  letter-spacing: 0;
+  text-transform: none;
+  margin-top: 36px;
+  margin-bottom: 12px;
+}
+
+/* photosens warning box */
+.warn {
+  border: 1px solid var(--amber);
+  padding: 16px 18px;
+  background: rgba(255, 184, 77, 0.04);
+  margin: 20px 0 28px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--fg-dim);
+}
+.warn-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+}
+.warn-tag {
+  color: var(--amber);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.warn-sub { color: var(--fg-mute); }
+.warn p { margin-bottom: 10px; }
+.warn strong { color: var(--fg); }
+.ack {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--fg-dim);
+  cursor: pointer;
+  user-select: none;
+}
+.ack input { accent-color: var(--accent); }
+
+/* ── karty se zdroji zvuku ─────────────────────────────────────────── */
+.src-card {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  gap: 16px;
+  padding: 16px 18px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-hi);
+  margin-bottom: 12px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.src-card:hover { border-color: var(--border-em); }
+.src-card.selected {
+  border-color: var(--accent);
+  background: rgba(255, 46, 136, 0.04);
+}
+.src-icon {
+  font-size: 1.3rem;
+  color: var(--fg-dim);
+  padding-top: 2px;
+}
+.src-body { min-width: 0; }
+.src-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.src-head h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+.src-desc {
+  font-size: 0.88rem;
+  color: var(--fg-dim);
+  margin-bottom: 10px;
+  line-height: 1.5;
+}
+.src-code {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 8px 10px;
+  background: var(--bg-deep);
+  border-left: 2px solid var(--accent);
+  color: var(--cool);
+  margin-bottom: 6px;
+  overflow-x: auto;
+}
+.code-lbl {
+  color: var(--fg-mute);
+  margin-right: 8px;
+}
+.src-hint {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--fg-mute);
+}
+.src-lines {
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--fg-dim);
+}
+.src-lines li { margin: 3px 0; }
+.src-lines code {
+  background: var(--bg-deep);
+  color: var(--cool);
+  padding: 1px 5px;
+  font-size: 0.85em;
+}
+
+/* pravy sloupec karty - status + button pod sebou */
+.src-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  padding-top: 2px;
+}
+.status {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--fg-mute);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.status-warn { color: var(--amber); }
+.status-ok   { color: var(--cool); }
+
+/* badge chipy - "doporuceno", "system audio" */
+.badge {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  padding: 2px 7px;
+  letter-spacing: 0.1em;
+  text-transform: lowercase;
+}
+.badge-rec {
+  color: var(--accent-hi);
+  background: var(--accent-dim);
+  border: 1px solid var(--accent);
+}
+.badge-sys {
+  color: var(--cool);
+  background: var(--cool-dim);
+  border: 1px solid var(--cool);
+}
+.badge-easy {
+  color: var(--cool);
+  background: var(--cool-dim);
+  border: 1px solid var(--cool);
+}
+.badge-gold {
+  color: var(--amber);
+  background: rgba(255, 184, 77, 0.15);
+  border: 1px solid var(--amber);
+}
+.badge-bad {
+  color: #ff5566;
+  background: rgba(255, 85, 102, 0.12);
+  border: 1px solid #ff5566;
+}
+
+/* ── launch bar se spustit tlacitkem (hned pod kartami) ─────────────── */
+.launch-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 32px 0 24px;
+}
+.foot-pick {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--fg-dim);
+  letter-spacing: 0.08em;
+}
+.cta-big {
+  font-size: 1.1rem;
+  padding: 14px 48px;
+  letter-spacing: 0.2em;
+  font-weight: 700;
+  box-shadow: 0 0 24px rgba(255, 46, 136, 0.35);
+}
+.cta-big:not(:disabled):hover {
+  box-shadow: 0 0 32px rgba(255, 46, 136, 0.6);
+}
+.cta-big:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  box-shadow: none;
 }

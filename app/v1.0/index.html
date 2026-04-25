@@ -13,116 +13,137 @@
   <section id="landing" class="view active">
     <div class="scan" aria-hidden="true"></div>
 
+    <header class="land-head">
+      <div class="land-head-left">
+        <span class="brand-tag">MV</span>
+        <span class="head-sep">·</span>
+        <span class="head-meta">v1.0</span>
+        <span class="head-sep">·</span>
+        <span class="head-meta">thesis build</span>
+      </div>
+      <div class="land-head-right glitch" data-text="PUSŤ SI HUDBU.">PUSŤ SI HUDBU.</div>
+    </header>
+
     <div class="wrap">
 
-      <h1 class="title">
-        PUSŤ SI<br>
-        HUDBU<span class="dot">.</span>
-      </h1>
-      <p class="subtitle">
-        Přehraji ti ji v obraze. Tři moduly reagují na basy, beat,
-        tóninu a náladu skladby — živě, přímo v prohlížeči.
+      <p class="lede">
+        Přehraji ti ji v obraze. Tři moduly reagují na basy, beat, tóninu
+        a náladu skladby &mdash; živě, přímo v prohlížeči.
       </p>
 
       <div class="warn">
-        <strong>Pozor.</strong>
-        Ve vizualizeru bliká a rychle se mění barvy. Pokud jsi citlivý
-        na světlo, radši to nepouštěj — nebo aspoň sniž posuvník
-        <em>Intensity</em> po startu.
+        <div class="warn-head">
+          <span class="warn-tag">Photosensitivity</span>
+          <span class="warn-sub">epileptic seizure trigger</span>
+        </div>
+        <p>
+          <strong>Aplikace obsahuje rychle blikající obraz a rychlé změny barev.</strong>
+          Nepoužívejte, pokud trpíte fotosenzitivní epilepsií nebo obdobnou poruchou.
+        </p>
       </div>
 
-      <h2 class="section">// jak to spustit</h2>
+      <h2 class="step-lbl"><span class="step-num">01</span> Zdroj zvuku</h2>
       <p class="lede">
-        Nejjednodušší je pustit muziku v jiné záložce a nasdílet ji sem.
-        Bez mikrofonu, bez šumu z pokoje.
+        Vyber <strong>jeden</strong> vstup. U systémových vstupů budeš muset
+        udělit oprávnění prohlížeči &mdash; stiskni tlačítko u dané položky a
+        potvrď v dialogu.
       </p>
 
-      <ol class="steps">
-        <li>
-          <span class="n">01</span>
-          <span>Pusť si hudbu v jiné záložce (YouTube, Spotify Web, Bandcamp…).</span>
-        </li>
-        <li>
-          <span class="n">02</span>
-          <span>Klikni dole na <kbd>Sdílet záložku</kbd>.</span>
-        </li>
-        <li>
-          <span class="n">03</span>
-          <span>V dialogu vyber <kbd>Chrome Tab</kbd> a klikni na svoji záložku s hudbou.</span>
-        </li>
-        <li class="hot">
-          <span class="n">04</span>
-          <span>Zaškrtni <kbd>Also share tab audio</kbd>. <strong>Bez toho to nepůjde.</strong></span>
-        </li>
-        <li>
-          <span class="n">05</span>
-          <span>Zmáčkni <kbd>Share</kbd>. Hotovo, přepne tě to do vizualizace.</span>
-        </li>
-      </ol>
+      <!-- 01: mikrofon -->
+      <div class="src-card" data-source="mic">
+        <div class="src-icon">&#127908;</div>
+        <div class="src-body">
+          <div class="src-head">
+            <h3>Mikrofon</h3>
+            <span class="badge badge-gold">nejvíc easy</span>
+            <span class="badge badge-bad">horší kvalita zvuku</span>
+          </div>
+          <p class="src-desc">
+            Vestavěný mikrofon nebo USB headset. Rychlý test,
+            chytne i okolní zvuk z reproduktorů.
+          </p>
+          <div id="micPickerWrap" class="mic-picker hidden">
+            <label for="micDevice">vstup:</label>
+            <select id="micDevice"></select>
+          </div>
+        </div>
+        <div class="src-side">
+          <span class="status" data-status="idle">nezadáno</span>
+          <button class="btn2" id="btnMic">Povolit</button>
+        </div>
+      </div>
 
-      <button class="cta" id="btnTabShare">&gt; SDÍLET ZÁLOŽKU_</button>
+      <!-- 02: sdilena zalozka -->
+      <div class="src-card" data-source="tab">
+        <div class="src-icon">&#9783;</div>
+        <div class="src-body">
+          <div class="src-head">
+            <h3>Sdílená záložka prohlížeče</h3>
+            <span class="badge badge-gold">nejvíc easy</span>
+          </div>
+          <p class="src-desc">
+            Nejčistší vstup pro streamy (Spotify Web, YouTube, SoundCloud).
+            Zvuk jde přímo z karty &mdash; bez pozadí.
+          </p>
+          <div class="src-hint">&rarr; v dialogu zaškrtnout &bdquo;Share tab audio&ldquo;</div>
+        </div>
+        <div class="src-side">
+          <span class="status" data-status="idle">nezadáno</span>
+          <button class="btn2" id="btnTabShare">Sdílet</button>
+        </div>
+      </div>
+
+      <!-- 03: hardware -->
+      <div class="src-card" data-source="hw">
+        <div class="src-icon">&#127899;</div>
+        <div class="src-body">
+          <div class="src-head">
+            <h3>Hardware &middot; Line-in / audio interface</h3>
+            <span class="badge badge-easy">doporučeno</span>
+          </div>
+          <p class="src-desc">
+            USB interface, mixážní pult, gramofón přes phono pre-amp,
+            3,5 mm jack. Vybere se jako vstupní zařízení.
+          </p>
+          <div class="src-hint">&rarr; vybere se konkrétní zařízení ze seznamu</div>
+        </div>
+        <div class="src-side">
+          <span class="status" data-status="idle">nedetekováno</span>
+          <button class="btn2" id="btnHw">Skenovat</button>
+        </div>
+      </div>
+
+      <!-- 04: systemovy loopback - dole, ale doporucene pro nejlepsi kvalitu -->
+      <div class="src-card" data-source="loopback">
+        <div class="src-icon">&#8634;</div>
+        <div class="src-body">
+          <div class="src-head">
+            <h3>Systémový loopback</h3>
+            <span class="badge badge-easy">doporučeno</span>
+          </div>
+          <p class="src-desc">
+            Všechno, co právě hraje na zařízení (Spotify desktop, hra,
+            jiný prohlížeč). Nejvyšší kvalita zvuku, ale vyžaduje
+            virtuální zařízení.
+          </p>
+          <ul class="src-lines">
+            <li>Linux &middot; PulseAudio <code>monitor</code> device</li>
+            <li>Windows &middot; WASAPI loopback / VB-Audio Cable</li>
+            <li>macOS &middot; BlackHole nebo Soundflower &rarr; výběr v System Settings</li>
+          </ul>
+        </div>
+        <div class="src-side">
+          <span class="status status-warn" data-status="setup">vyžaduje setup</span>
+          <button class="btn2" id="btnLoopback">Vybrat vstup</button>
+        </div>
+      </div>
+
       <p id="landingError" class="error hidden"></p>
 
-      <h2 class="section" style="margin-top: 56px;">// nemůžeš sdílet záložku?</h2>
-      <p class="lede">Dvě zálohy. Obě fungují, každá má jiný kompromis.</p>
-
-      <details class="alt">
-        <summary>
-          <span>Mikrofon</span>
-          <span class="alt-hint">rychlý test, zachytí i okolní zvuk</span>
-        </summary>
-        <div class="alt-body">
-          <p>
-            Prohlížeč si řekne o povolení mikrofonu, ty k němu nasměruješ reproduktor.
-            Nic se nenastavuje, ale kvalita je horší — šum, hlasy, odrazy od zdí.
-          </p>
-          <button class="btn2" id="btnMic">Spustit s mikrofonem</button>
-        </div>
-      </details>
-
-      <details class="alt">
-        <summary>
-          <span>Systémový zvuk (loopback)</span>
-          <span class="alt-hint">nejvyšší kvalita, nastavuje se v OS</span>
-        </summary>
-        <div class="alt-body">
-          <p>
-            Zachytí zvuk přímo ze zvukové karty, bez šumu. Musíš ale operačnímu
-            systému říct, ať svůj výstup posílá do virtuálního vstupu, a pak kliknout
-            dole na <em>Mikrofon</em> — prohlížeč pak čte z loopbacku místo reálného mikrofonu.
-          </p>
-
-          <div class="os">
-            <h3>Linux / Ubuntu (PulseAudio)</h3>
-            <ol>
-              <li>Nainstaluj pavucontrol: <code>sudo apt install pavucontrol</code></li>
-              <li>Klikni na <em>Mikrofon</em> tady dole, aby prohlížeč začal nahrávat.</li>
-              <li>Otevři pavucontrol → záložka <strong>Recording</strong>.</li>
-              <li>U položky prohlížeče přepni zdroj z <code>Built-in Microphone</code> na <code>Monitor of Built-in Audio</code>.</li>
-            </ol>
-          </div>
-
-          <div class="os">
-            <h3>Windows 10 / 11</h3>
-            <ol>
-              <li>Nastavení → Systém → Zvuk → Další nastavení zvuku.</li>
-              <li>V záložce <em>Nahrávání</em> aktivuj <strong>Stereo Mix</strong> a nastav jako výchozí.</li>
-              <li>Pokud Stereo Mix chybí, dá se zdarma stáhnout <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-Audio Cable</a>.</li>
-              <li>Klikni <em>Mikrofon</em> — prohlížeč čte loopback místo mikrofonu.</li>
-            </ol>
-          </div>
-
-          <div class="os">
-            <h3>macOS</h3>
-            <ol>
-              <li>Nainstaluj zdarma <a href="https://existential.audio/blackhole/" target="_blank" rel="noopener">BlackHole 2ch</a>.</li>
-              <li>Otevři Audio MIDI Setup → <em>+</em> → <em>Create Multi-Output Device</em>.</li>
-              <li>Zaškrtni <strong>Built-in Output</strong> + <strong>BlackHole 2ch</strong>, nastav jako výstup systému.</li>
-              <li>Klikni <em>Mikrofon</em> a v dialogu povolení vyber <strong>BlackHole 2ch</strong>.</li>
-            </ol>
-          </div>
-        </div>
-      </details>
+      <div class="launch-bar">
+        <button class="cta cta-big" id="btnLaunch" disabled>SPUSTIT &rarr;</button>
+        <span class="foot-pick" id="footPick">nic nevybráno</span>
+      </div>
 
     </div>
   </section>
@@ -173,7 +194,7 @@
       </div>
 
       <div class="bar-section bar-right">
-        <button class="icon-btn" id="btnDebug" title="Toggle debug HUD">HUD</button>
+        <button class="icon-btn" id="btnDebug" title="Toggle features panel">Features</button>
         <button class="icon-btn icon-only" id="btnFullscreen" title="Fullscreen" aria-label="Fullscreen">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
@@ -183,34 +204,58 @@
       </div>
     </div>
 
-    <aside id="debugHud" class="debug-hud hidden">
-      <div class="dbg-row"><span class="dbg-label">BPM</span><span class="dbg-val" id="hudBpm">-</span></div>
-      <div class="dbg-row"><span class="dbg-label">KEY</span><span class="dbg-val" id="hudKey">-</span></div>
-      <div class="dbg-row"><span class="dbg-label">CHORD</span><span class="dbg-val" id="hudChord">-</span></div>
-      <div class="dbg-row"><span class="dbg-label">MOOD</span><span class="dbg-val" id="hudMood">-</span></div>
-      <div class="mood-plot" aria-hidden="true">
-        <div class="mood-axis h"></div>
-        <div class="mood-axis v"></div>
-        <span class="mood-ql tl">angry</span>
-        <span class="mood-ql tr">happy</span>
-        <span class="mood-ql bl">sad</span>
-        <span class="mood-ql br">calm</span>
-        <div class="mood-dot" id="hudMoodDot"></div>
-        <div class="mood-na-overlay hidden" id="hudMoodNa">NOT DESIGNED<br>FOR THIS MODULE</div>
+    <aside id="featuresPanel" class="features-panel hidden">
+      <div class="feat-title">Features</div>
+
+      <div class="feat-section">
+        <div class="feat-section-title">Energetické</div>
+        <div class="dbg-bar-row"><span class="dbg-label">Bass</span><div class="dbg-track"><div class="dbg-fill bass" id="hudBass"></div></div></div>
+        <div class="dbg-bar-row"><span class="dbg-label">Mid</span><div class="dbg-track"><div class="dbg-fill mid" id="hudMid"></div></div></div>
+        <div class="dbg-bar-row"><span class="dbg-label">High</span><div class="dbg-track"><div class="dbg-fill high" id="hudHigh"></div></div></div>
+        <div class="dbg-bar-row"><span class="dbg-label">RMS</span><div class="dbg-track"><div class="dbg-fill rms" id="hudRms"></div></div></div>
       </div>
-      <div class="dbg-bar-row">
-        <span class="dbg-label">BASS</span>
-        <div class="dbg-track"><div class="dbg-fill bass" id="hudBass"></div></div>
+
+      <div class="feat-section">
+        <div class="feat-section-title">Spektrální</div>
+        <div class="dbg-bar-row"><span class="dbg-label">Centroid</span><div class="dbg-track centroid-track"><div class="centroid-dot" id="hudCentroid"></div><span class="scale-tag scale-lo">low</span><span class="scale-tag scale-hi">hi</span></div></div>
+        <div class="dbg-bar-row"><span class="dbg-label">Flux</span><canvas class="flux-spark" id="hudFlux" width="180" height="22"></canvas></div>
+        <div class="chroma-row">
+          <span class="dbg-label">Chroma</span>
+          <div class="chroma-bars" id="hudChroma">
+            <div class="chroma-bar"></div><div class="chroma-bar"></div><div class="chroma-bar"></div>
+            <div class="chroma-bar"></div><div class="chroma-bar"></div><div class="chroma-bar"></div>
+            <div class="chroma-bar"></div><div class="chroma-bar"></div><div class="chroma-bar"></div>
+            <div class="chroma-bar"></div><div class="chroma-bar"></div><div class="chroma-bar"></div>
+          </div>
+        </div>
       </div>
-      <div class="dbg-bar-row">
-        <span class="dbg-label">MID</span>
-        <div class="dbg-track"><div class="dbg-fill mid" id="hudMid"></div></div>
+
+      <div class="feat-section">
+        <div class="feat-section-title">Rytmické</div>
+        <div class="dbg-row"><span class="dbg-label">BPM</span><span class="dbg-val" id="hudBpm">-</span></div>
+        <div class="dbg-bar-row"><span class="dbg-label">Beat</span><div class="dbg-track beat-track"><div class="dbg-fill beat" id="hudBeatDot"></div></div></div>
       </div>
-      <div class="dbg-bar-row">
-        <span class="dbg-label">HIGH</span>
-        <div class="dbg-track"><div class="dbg-fill high" id="hudHigh"></div></div>
+
+      <div class="feat-section">
+        <div class="feat-section-title">Harmonické</div>
+        <div class="dbg-row"><span class="dbg-label">Key</span><span class="dbg-val" id="hudKey">-</span></div>
+        <div class="dbg-row"><span class="dbg-label">Chord</span><span class="dbg-val" id="hudChord">-</span></div>
       </div>
-      <div class="dbg-beat-indicator" id="hudBeatDot"></div>
+
+      <div class="feat-section">
+        <div class="feat-section-title">Emoční</div>
+        <div class="dbg-row"><span class="dbg-label">Mood</span><span class="dbg-val" id="hudMood">-</span></div>
+        <div class="mood-plot" aria-hidden="true">
+          <div class="mood-axis h"></div>
+          <div class="mood-axis v"></div>
+          <span class="mood-ql tl">angry</span>
+          <span class="mood-ql tr">happy</span>
+          <span class="mood-ql bl">sad</span>
+          <span class="mood-ql br">calm</span>
+          <div class="mood-dot" id="hudMoodDot"></div>
+          <div class="mood-na-overlay hidden" id="hudMoodNa">NOT DESIGNED<br>FOR THIS MODULE</div>
+        </div>
+      </div>
     </aside>
   </section>
 
