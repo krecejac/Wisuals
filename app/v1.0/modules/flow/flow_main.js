@@ -289,8 +289,11 @@ function animate() {
     sVal += (moodOverride.val - sVal) * 0.05;
     sAro += (moodOverride.aro - sAro) * 0.05;
   } else {
-    sVal += (f.valence - sVal) * 0.02;
-    sAro += (f.arousal - sAro) * 0.02;
+    // mood EMA respektuje smoothing slider taky - low smoothing = nalada se mention
+    // s hudbou rychleji, high smoothing = drzi se par sekund i kdyz se hudba zmeni
+    const moodSpeed = 0.005 + (1 - params.smoothing) * 0.045;
+    sVal += (f.valence - sVal) * moodSpeed;
+    sAro += (f.arousal - sAro) * moodSpeed;
   }
 
   if (f.chordIsStable && f.chord && f.chord !== lastChord) {
@@ -312,7 +315,9 @@ function animate() {
   // Update particle render uniforms
   particleUniforms.texturePosition.value = gpuCompute.getCurrentRenderTarget(positionVariable).texture;
   particleUniforms.textureVelocity.value = gpuCompute.getCurrentRenderTarget(velocityVariable).texture;
-  particleUniforms.uBeat.value = aroNorm * 0.2;
+  // intensity zesili amplitude beat pulzu castic - drive to delal jen bloom,
+  // ted i samotne castice se rozptyluji vic kdyz mas intensitu nahore
+  particleUniforms.uBeat.value = (aroNorm * 0.2 + sBeat * 0.5) * params.intensity;
   particleUniforms.uViewMode.value = viewMode;
   // Primary mood color + darker shade for depth variation (same hue)
   const c1 = moodColor(sVal, sAro);

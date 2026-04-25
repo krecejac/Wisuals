@@ -409,8 +409,17 @@ function loop() {
   }
 
   const clipTime = (performance.now() - currentClipStartTime) / 1000;
+  // intensity nasobi audio amplitudy ktere jdou do shaderu - pri vyssi
+  // intensite kaleidoscope/posterize/colorshift fakt skacou, ne jen bloom.
+  // clamp na 1.5 aby pri max sens+max intensity neslo pres rozsah co shader
+  // ocekava (vetsina je clamp(x, 0, 1) a pak by saturoval do bila)
+  const intensity = params.intensity;
   const audioState = {
     ...smooth,
+    bass: Math.min(1.5, smooth.bass * intensity),
+    mid:  Math.min(1.5, smooth.mid  * intensity),
+    high: Math.min(1.5, smooth.high * intensity),
+    flux: Math.min(1.5, smooth.flux * intensity),
     dominantNote: features.dominantNote / 11,
     arousal:      (features.arousal + 1) * 0.5,
   };
@@ -442,9 +451,8 @@ function loop() {
     postCompositeTexture = pipeline.targetOverlay.texture;
   }
 
-  // 4. polish pass -> obrazovka. Intensity z parent UI nasobi beatFlash/zoomPunch,
-  // aby se dalo ztlumit "kdyz je moc blikani".
-  const intensity = params.intensity;
+  // 4. polish pass -> obrazovka. Intensity nasobi beatFlash/zoomPunch
+  // (intensity uz je definovana vyse pro audioState, takze se neopakuje let)
   const events = { beatFlash: beatFlash * intensity, zoomPunch: zoomPunch * intensity };
   pipeline.renderPolish(postCompositeTexture, audioState, events, clipTime);
 
