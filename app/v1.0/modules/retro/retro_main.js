@@ -579,9 +579,12 @@ function updatePalms(dt, time) {
   const dz = SCROLL_SPEED * (GRID_D / (ROWS - 1)) * dt;
   // width of the sub-window a single palm grows in, once its delay kicks in
   const palmWindow = 1 - PALM_STAGGER_MAX;
-  // sway amplitude — bigger when bass is loud, but always a base "wind" tilt
-  // so palms wobble a little even on quiet parts of the track
-  const swayAmp = 0.04 + smoothBass * 0.08;
+  // sway: predtim byl swayAmp jen 0.04..0.12 rad coz je par stupnu, skoro to
+  // nebylo videt. ted 0.05..0.30 takze na hlasitych basech se palmy uz sklani.
+  const swayAmp = 0.05 + smoothBass * 0.25;
+  // bassPulse: kazdy bas trochu napumpuje palmu vertikalne (max +25%).
+  // Da to viditelnou pulsaci kdyz hraje basa.
+  const bassPulse = 1.0 + smoothBass * 0.25;
   // color: every palm brightens on beats and its saturation lifts with highs
   const baseL = 0.28 + smoothBeat * 0.28;
   const saturation = 0.7 + smoothHigh * 0.25;
@@ -601,7 +604,7 @@ function updatePalms(dt, time) {
       (sceneAlpha - p.staggerDelay) / palmWindow
     ));
     // keep it a hair above zero so Three.js doesn't throw on 0-scale Y
-    const yScale = Math.max(localAlpha * zAlpha, 0.0001);
+    const yScale = Math.max(localAlpha * zAlpha * bassPulse, 0.0001);
     // sway: simple sine wave per palm, phase-offset so each one leans at a
     // different time. period ~4.5 sec for a lazy "breeze" feel.
     const sway = Math.sin(time * 1.4 + p.swayPhase) * swayAmp;
@@ -774,24 +777,29 @@ function readFFT() {
   const raw = analyzer.getFFT();
   if (!raw) return;
 
+  // sensitivity slider taky boostuje hory (jsou to FFT biny, takze nahuleny
+  // sens fakt udela hory vetsi). default 1.0, fallback kdyz parent nesdili.
+  const sens = (window.parent && window.parent.sharedParams)
+    ? window.parent.sharedParams.sensitivity : 1.0;
+
   for (let c = 0; c < COLS; c++) {
     const bin = Math.min(fftBinMap[c], raw.length - 1);
     let val = (
       raw[Math.max(0, bin - 1)] + raw[bin] + raw[Math.min(raw.length - 1, bin + 1)]
     ) / (3 * 255);
 
-    const colRatio = c / (COLS - 1); 
+    const colRatio = c / (COLS - 1);
 
-    val = Math.pow(val, 1.15); 
-    
-    const freqBoost = 1.0 + (colRatio * 4.0); 
-    
-    const distFromCenter = Math.abs(colRatio - 0.5) * 2.0; 
+    val = Math.pow(val, 1.15);
+
+    const freqBoost = 1.0 + (colRatio * 4.0);
+
+    const distFromCenter = Math.abs(colRatio - 0.5) * 2.0;
     const edgeBoost = 1.0 + (distFromCenter * 1.5);
 
     const globalBoost = 2.2;
 
-    val *= freqBoost * edgeBoost * globalBoost;
+    val *= freqBoost * edgeBoost * globalBoost * sens;
 
     currentRow[c] = val > currentRow[c]
       ? currentRow[c] + (val - currentRow[c]) * 0.55
@@ -895,8 +903,12 @@ function animate() {
     buildingFillMat.uniforms.uHigh.value = smoothHigh;
     buildingFillMat.uniforms.uKeyHue.value = smoothKeyHue;
 
-    const bldBrightness = 0.15 + smoothBeat * 0.3;
+    // intensity slider zesili nasobky efektu na celem mestu - drive to delalo
+    // jen vetsi slunce, ted to fakt naskoci i na barakach a slunci dohromady.
+    const bldBrightness = 0.15 + smoothBeat * 0.3 * params.intensity;
     buildingLineMat.color.setHSL(smoothKeyHue, 1.0, bldBrightness * 0.5);
+
+    sunLight.intensity = 1.2 + smoothBeat * 0.8 * params.intensity;
   }
 
   // push scroll offset and key-color into the road shader
