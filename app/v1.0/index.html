@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="cs">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Music Visualizer</title>
+  <title>Wisuals</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="app.css">
 </head>
@@ -14,18 +14,16 @@
     <div class="scan" aria-hidden="true"></div>
 
     <header class="land-head">
-      <div class="land-head-left">
-        <span class="brand-tag">MV</span>
-      </div>
+      <div class="land-head-left"></div>
       <div class="land-head-right glitch" data-text="v1.0">v1.0</div>
     </header>
 
     <div class="wrap">
 
-      <p class="lede">
-        Přehraji ti ji v obraze. Tři moduly reagují na basy, beat, tóninu
-        a náladu skladby &mdash; živě, přímo v prohlížeči.
-      </p>
+      <div class="land-hero">
+        <h1 class="hero-title">WISUALS</h1>
+        <p class="hero-sub">Web based, easy to use, audio reactive visualiser.</p>
+      </div>
 
       <div class="warn">
         <div class="warn-head">
@@ -33,59 +31,58 @@
           <span class="warn-sub">epileptic seizure trigger</span>
         </div>
         <p>
-          <strong>Aplikace obsahuje rychle blikající obraz a rychlé změny barev.</strong>
-          Nepoužívejte, pokud trpíte fotosenzitivní epilepsií nebo obdobnou poruchou.
+          <strong>This app contains rapidly flashing visuals and fast colour changes.</strong>
+          Do not use if you suffer from photosensitive epilepsy or a related condition.
         </p>
       </div>
 
-      <h2 class="step-lbl"><span class="step-num">01</span> Zdroj zvuku</h2>
+      <h2 class="step-lbl"><span class="step-num">01</span> Audio source</h2>
       <p class="lede">
-        Vyber <strong>jeden</strong> vstup. U systémových vstupů budeš muset
-        udělit oprávnění prohlížeči &mdash; stiskni tlačítko u dané položky a
-        potvrď v dialogu.
+        Pick <strong>one</strong> input. System sources need browser permission &mdash;
+        click the button on the card and confirm the dialog.
       </p>
 
-      <!-- 01: mikrofon -->
+      <!-- 01: microphone -->
       <div class="src-card" data-source="mic">
         <div class="src-icon">&#127908;</div>
         <div class="src-body">
           <div class="src-head">
-            <h3>Mikrofon</h3>
-            <span class="badge badge-gold">nejvíc easy</span>
-            <span class="badge badge-bad">horší kvalita zvuku</span>
+            <h3>Microphone</h3>
+            <span class="badge badge-gold">easiest</span>
+            <span class="badge badge-bad">worse audio quality</span>
           </div>
           <p class="src-desc">
-            Vestavěný mikrofon nebo USB headset. Rychlý test,
-            chytne i okolní zvuk z reproduktorů.
+            Built-in microphone or USB headset. Quick to test,
+            but it also picks up ambient sound from the speakers.
           </p>
           <div id="micPickerWrap" class="mic-picker hidden">
-            <label for="micDevice">vstup:</label>
+            <label for="micDevice">input:</label>
             <select id="micDevice"></select>
           </div>
         </div>
         <div class="src-side">
-          <span class="status" data-status="idle">nezadáno</span>
-          <button class="btn2" id="btnMic">Povolit</button>
+          <span class="status" data-status="idle">not set</span>
+          <button class="btn2" id="btnMic">Allow</button>
         </div>
       </div>
 
-      <!-- 02: sdilena zalozka -->
+      <!-- 02: shared browser tab -->
       <div class="src-card" data-source="tab">
         <div class="src-icon">&#9783;</div>
         <div class="src-body">
           <div class="src-head">
-            <h3>Sdílená záložka prohlížeče</h3>
-            <span class="badge badge-gold">nejvíc easy</span>
+            <h3>Shared browser tab</h3>
+            <span class="badge badge-gold">easiest</span>
           </div>
           <p class="src-desc">
-            Nejčistší vstup pro streamy (Spotify Web, YouTube, SoundCloud).
-            Zvuk jde přímo z karty &mdash; bez pozadí.
+            Cleanest input for streams (Spotify Web, YouTube, SoundCloud).
+            Audio comes straight from the tab &mdash; no background noise.
           </p>
-          <div class="src-hint">&rarr; v dialogu zaškrtnout &bdquo;Share tab audio&ldquo;</div>
+          <div class="src-hint">&rarr; tick &bdquo;Share tab audio&ldquo; in the dialog</div>
         </div>
         <div class="src-side">
-          <span class="status" data-status="idle">nezadáno</span>
-          <button class="btn2" id="btnTabShare">Sdílet</button>
+          <span class="status" data-status="idle">not set</span>
+          <button class="btn2" id="btnTabShare">Share</button>
         </div>
       </div>
 
@@ -94,51 +91,51 @@
         <div class="src-icon">&#127899;</div>
         <div class="src-body">
           <div class="src-head">
-            <h3>Hardware &middot; Line-in / audio interface</h3>
-            <span class="badge badge-easy">doporučeno</span>
+            <h3>Hardware &middot; line-in / audio interface</h3>
+            <span class="badge badge-easy">recommended</span>
           </div>
           <p class="src-desc">
-            USB interface, mixážní pult, gramofón přes phono pre-amp,
-            3,5 mm jack. Vybere se jako vstupní zařízení.
+            USB interface, mixer, turntable through a phono pre-amp,
+            3.5 mm jack. Picks the input device from the list.
           </p>
-          <div class="src-hint">&rarr; vybere se konkrétní zařízení ze seznamu</div>
+          <div class="src-hint">&rarr; pick a specific device from the list</div>
         </div>
         <div class="src-side">
-          <span class="status" data-status="idle">nedetekováno</span>
-          <button class="btn2" id="btnHw">Skenovat</button>
+          <span class="status" data-status="idle">not detected</span>
+          <button class="btn2" id="btnHw">Scan</button>
         </div>
       </div>
 
-      <!-- 04: systemovy loopback - dole, ale doporucene pro nejlepsi kvalitu -->
+      <!-- 04: system loopback - bottom, recommended for best quality -->
       <div class="src-card" data-source="loopback">
         <div class="src-icon">&#8634;</div>
         <div class="src-body">
           <div class="src-head">
-            <h3>Systémový loopback</h3>
-            <span class="badge badge-easy">doporučeno</span>
+            <h3>System loopback</h3>
+            <span class="badge badge-easy">recommended</span>
           </div>
           <p class="src-desc">
-            Všechno, co právě hraje na zařízení (Spotify desktop, hra,
-            jiný prohlížeč). Nejvyšší kvalita zvuku, ale vyžaduje
-            virtuální zařízení.
+            Everything currently playing on the device (Spotify desktop,
+            a game, another browser). Best audio quality, but needs a
+            virtual device.
           </p>
           <ul class="src-lines">
             <li>Linux &middot; PulseAudio <code>monitor</code> device</li>
             <li>Windows &middot; WASAPI loopback / VB-Audio Cable</li>
-            <li>macOS &middot; BlackHole nebo Soundflower &rarr; výběr v System Settings</li>
+            <li>macOS &middot; BlackHole or Soundflower &rarr; pick in System Settings</li>
           </ul>
         </div>
         <div class="src-side">
-          <span class="status status-warn" data-status="setup">vyžaduje setup</span>
-          <button class="btn2" id="btnLoopback">Vybrat vstup</button>
+          <span class="status status-warn" data-status="setup">setup required</span>
+          <button class="btn2" id="btnLoopback">Pick input</button>
         </div>
       </div>
 
       <p id="landingError" class="error hidden"></p>
 
       <div class="launch-bar">
-        <button class="cta cta-big" id="btnLaunch" disabled>SPUSTIT &rarr;</button>
-        <span class="foot-pick" id="footPick">nic nevybráno</span>
+        <button class="cta cta-big" id="btnLaunch" disabled>LAUNCH &rarr;</button>
+        <span class="foot-pick" id="footPick">nothing selected</span>
       </div>
 
     </div>

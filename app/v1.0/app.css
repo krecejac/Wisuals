@@ -909,6 +909,30 @@ input[type="range"]::-moz-range-thumb {
   flex: 1;
 }
 
+/* hero blok - velky nazev appky uprostred + podtitul. Lead nahoru pred warn */
+.land-hero {
+  text-align: center;
+  padding: 40px 16px 28px;
+}
+.hero-title {
+  font-family: var(--font-mono);
+  font-size: clamp(2.4rem, 6vw, 4rem);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  margin: 0 0 10px;
+  background: linear-gradient(90deg, var(--accent-hi), var(--accent), var(--cool));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 28px rgba(255, 90, 138, 0.18);
+}
+.hero-sub {
+  color: var(--fg-dim);
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  margin: 0;
+}
+
 /* sekcni nadpisy - "01 Zdroj zvuku" a podobne */
 .step-lbl {
   font-family: var(--font-mono);

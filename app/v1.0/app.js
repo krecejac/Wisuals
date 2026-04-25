@@ -135,10 +135,16 @@
     srcCards.forEach(c => {
       c.classList.remove('selected');
       const status = c.querySelector('.status');
-      status.textContent = status.dataset.status === 'setup' ? 'vyžaduje setup' : 'nezadáno';
+      // hardware card uses 'idle' but its initial label is 'not detected';
+      // re-derive from data-status so we restore the right string per card
+      const ds = status.dataset.status;
+      status.textContent =
+        ds === 'setup' ? 'setup required' :
+        c.dataset.source === 'hw' ? 'not detected' :
+        'not set';
       status.classList.remove('status-ok');
     });
-    footPick.textContent = 'nic nevybráno';
+    footPick.textContent = 'nothing selected';
     btnLaunch.disabled = true;
   }
 
@@ -177,7 +183,7 @@
     const audioTracks = displayStream.getAudioTracks();
     if (audioTracks.length === 0) {
       displayStream.getTracks().forEach((t) => t.stop());
-      showError('Ve sdílení nebyl zvuk — zaškrtni "Share tab audio" ve spodní části dialogu.');
+      showError('No audio in the shared stream — tick "Share tab audio" at the bottom of the dialog.');
       return;
     }
 
@@ -186,7 +192,7 @@
 
     // tab-capture mixer plaska transienty, zesilim to pred analyzou
     preparedStream = boostTabStream(audioOnlyStream);
-    markCardReady('tab', 'sdílená záložka');
+    markCardReady('tab', 'shared tab');
   }
 
   // Tab-share only. Gain zvedne uroven, highshelf vytahne vysoke frekvence
@@ -234,7 +240,7 @@
       // rovnou otevru stream na vychozi (prvni v seznamu) device
       await openDeviceStream(sourceKey);
     } catch (err) {
-      showError('Nepovedlo se povolit mikrofon. Zkontroluj oprávnění v prohlížeči.');
+      showError('Could not access the microphone. Check browser permissions.');
     }
   }
 
@@ -253,7 +259,7 @@
       const label = micDeviceSel.options[micDeviceSel.selectedIndex].textContent;
       markCardReady(sourceKey, label);
     } catch (err) {
-      showError('Nepovedlo se otevřít vybraný vstup.');
+      showError('Could not open the selected input.');
     }
   }
 
@@ -268,7 +274,7 @@
   async function handleLaunch() {
     hideError();
     if (!preparedStream) {
-      showError('Vyber nejdřív zdroj zvuku.');
+      showError('Pick an audio source first.');
       return;
     }
     await startAudio(preparedStream);
