@@ -999,4 +999,10 @@ window.addEventListener('resize', () => {
 
 window.dispatchEvent(new Event('resize'));
 
-})().catch((err) => { console.error('retro module failed to start:', err); });
+})().catch((err) => {
+  console.error('retro module failed to start:', err);
+  // bubble up to parent so user sees the WebGL/AMD-decode hint overlay
+  if (window.parent && typeof window.parent.showLoadError === 'function') {
+    window.parent.showLoadError(err && err.message ? err.message : String(err));
+  }
+});

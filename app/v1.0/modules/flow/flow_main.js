@@ -355,7 +355,16 @@ function animate() {
    START
    ═══════════════════════════════════════════════════════════════════════════ */
 
-init();
+try {
+  init();
+} catch (err) {
+  console.error('flow module failed to start:', err);
+  // bubble to parent overlay (parent ma WebGL detection na AMD video decode bug)
+  if (window.parent && typeof window.parent.showLoadError === 'function') {
+    window.parent.showLoadError(err && err.message ? err.message : String(err));
+  }
+  throw err;
+}
 
 // Audio uz bezi v parentovi, takze zadne click-to-start overlay. Rovnou start.
 if (audio) {

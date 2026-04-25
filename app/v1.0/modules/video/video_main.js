@@ -464,4 +464,11 @@ function loop() {
   }
 }
 
-start();
+// async start - kdyby WebGL nelo nebo neco jineho selhalo, posleme hlasku
+// parentovi aby ukazal overlay s fix navodem (typicky AMD video decode bug)
+start().catch((err) => {
+  console.error('video module failed to start:', err);
+  if (window.parent && typeof window.parent.showLoadError === 'function') {
+    window.parent.showLoadError(err && err.message ? err.message : String(err));
+  }
+});

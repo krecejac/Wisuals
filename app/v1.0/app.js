@@ -349,6 +349,39 @@
 
   btnExit.addEventListener('click', exitApp);
 
+  // ═══ load error overlay ════════════════════════════════════════════════
+  // Modules call window.parent.showLoadError(msg) when their startup throws.
+  // We detect WebGL-specific failures and surface the AMD video-decode flag
+  // workaround, otherwise just show the raw error.
+  const loadErrorEl    = document.getElementById('loadError');
+  const loadErrorMsgEl = document.getElementById('loadErrorMsg');
+  const loadErrorFixEl = document.getElementById('loadErrorFix');
+  const loadErrorBack  = document.getElementById('loadErrorBack');
+
+  window.showLoadError = (rawMessage) => {
+    const isWebGL = /WebGL|webgl/.test(rawMessage || '');
+    if (isWebGL) {
+      loadErrorMsgEl.textContent =
+        'The browser failed to create a WebGL context. ' +
+        'Usually this means the GPU process crashed.';
+      loadErrorFixEl.innerHTML =
+        'Likely cause: <strong>Hardware-accelerated video decode</strong> is enabled ' +
+        'and your GPU does not like it (typical on AMD Ryzen with Vega graphics).<br><br>' +
+        'Fix: open <code>chrome://flags</code> (or <code>brave://flags</code>), search ' +
+        '"video decode", set it to <strong>Disabled</strong>, relaunch the browser, ' +
+        'reload this page.';
+    } else {
+      loadErrorMsgEl.textContent = 'Module failed to start: ' + (rawMessage || 'unknown error');
+      loadErrorFixEl.textContent = '';
+    }
+    loadErrorEl.classList.remove('hidden');
+  };
+
+  loadErrorBack.addEventListener('click', () => {
+    loadErrorEl.classList.add('hidden');
+    exitApp();
+  });
+
   // ═══ modules ═════════════════════════════════════════════════════════════
 
   function loadModule(name) {
