@@ -267,9 +267,13 @@ function _makeBuildingPair(slotIndex) {
   const h = 3.0 + rng() * 10.0;
   const d = 1.6 + rng() * 2.4;
   
-  const baseOffsetFrac = 0.22; 
-  const randomShiftFrac = rng() * 0.30;
-  const xFrac = baseOffsetFrac + randomShiftFrac + (w / GRID_W); 
+  // safe zone: po klubovem testu se ukazalo ze CRT TVky maji overscan
+  // a navic Resolume nam obraz jeste skaluje, takze baraky se musi
+  // vejit do stredu sceny, ne ke kraji. Drzime baraky priblizne nad
+  // urovni cesty aby pri scaling/overscanu nezmizely za ramem TVky.
+  const baseOffsetFrac = 0.16;
+  const randomShiftFrac = rng() * 0.20;
+  const xFrac = baseOffsetFrac + randomShiftFrac + (w / GRID_W);
 
   const wSeg = Math.max(1, Math.round(w / 1.8));
   const hSeg = Math.max(2, Math.round(h / 1.6));
@@ -550,9 +554,12 @@ for (let slot = 0; slot < POOL_PALMS; slot++) {
     // different seed per slot+side so no two palms look identical
     const rng = seededRand(slot * 777 + (side < 0 ? 100 : 600));
     const { fillGeo, wireGeo } = makePalmGeometry(rng);
-    // pushed farther from center so palms + their fronds stay well clear of
-    // the road (road half-width is 3.25, fronds reach ~2.8 inward at most)
-    const xFrac = 0.35 + rng() * 0.15;
+    // safe zone: posunute vic ke stredu (puvodne 0.35-0.50, ted 0.28-0.41)
+    // po klubovem testu, kde nam palmy mizely za krajem CRT TVek pres
+    // overscan + Resolume scaling. road half-width je 3.25 a fronds sahaji
+    // ~2.8 dovnitr, takze pri 0.28 je innermost frond jeste az 0.28*23-2.8
+    // = ~3.6 od stredu, takze cestu jeste neprekryje.
+    const xFrac = 0.28 + rng() * 0.13;
     // per-palm growth offset used in updatePalms — random so palms come in
     // and sink out in a scattered order, not in a neat slot sequence
     const staggerDelay = rng() * PALM_STAGGER_MAX;
