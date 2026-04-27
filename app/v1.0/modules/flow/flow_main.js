@@ -51,7 +51,7 @@ const audio = window.parent.sharedAudio || {
 let sBass = 0, sMid = 0, sHigh = 0, sBeat = 0, sRms = 0, sFlux = 0;
 // 0 = both, 1 = wave only, 2 = sphere only
 let viewMode = 2;
-let sVal = 0, sAro = 0, sChordFlash = 0, lastChord = '';
+let sVal = 0, sAro = 0;
 let noiseTime = 0, camAngle = 0;
 
 // 8-band equalizer
@@ -236,29 +236,11 @@ function init() {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   DEBUG HUD
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-// Debug HUD a mood override presety byly pro standalone debug - v v1.0 appce
-// je debug v parentovi (v1.0/app.js) a presety tam delat nebudeme.
-// Necham prazdnou funkci ktera se vola z animate() aby nepadlo.
-let moodOverride = null;
-function updateDebug(_f) { /* parent kresli vlastni HUD */ }
-
-/* ═══════════════════════════════════════════════════════════════════════════
    MAIN LOOP
    ═══════════════════════════════════════════════════════════════════════════ */
 
-let fpsFrames = 0, fpsLast = performance.now(), fpsDisplay = '--';
-
 function animate() {
   requestAnimationFrame(animate);
-  fpsFrames++;
-  const now = performance.now();
-  if (now - fpsLast >= 500) {
-    fpsDisplay = Math.round(fpsFrames / ((now - fpsLast) / 1000));
-    fpsFrames = 0; fpsLast = now;
-  }
   const f = audio.getFeatures();
 
   if (audio._analyser) extractBands(audio._analyser);
@@ -284,21 +266,11 @@ function animate() {
   if (f.isBeat && energy > 0.12) sBeat = Math.min(sBeat + 0.3, 1.0);
   sBeat *= 0.95;
 
-  if (moodOverride) {
-    // Manual override: snap quickly to target
-    sVal += (moodOverride.val - sVal) * 0.05;
-    sAro += (moodOverride.aro - sAro) * 0.05;
-  } else {
-    // mood EMA respektuje smoothing slider taky - low smoothing = nalada se mention
-    // s hudbou rychleji, high smoothing = drzi se par sekund i kdyz se hudba zmeni
-    const moodSpeed = 0.005 + (1 - params.smoothing) * 0.045;
-    sVal += (f.valence - sVal) * moodSpeed;
-    sAro += (f.arousal - sAro) * moodSpeed;
-  }
-
-  if (f.chordIsStable && f.chord && f.chord !== lastChord) {
-    lastChord = f.chord;
-  }
+  // mood EMA respektuje smoothing slider - low smoothing = nalada se meni
+  // s hudbou rychleji, high smoothing = drzi se par sekund
+  const moodSpeed = 0.005 + (1 - params.smoothing) * 0.045;
+  sVal += (f.valence - sVal) * moodSpeed;
+  sAro += (f.arousal - sAro) * moodSpeed;
 
   // Time advances based on arousal — power curve so mid-arousal is slow
   const aroNorm = (sAro + 1) * 0.5;
@@ -327,13 +299,12 @@ function animate() {
   // Camera: close orbit that skims the particle cloud surface
   const camSpeed = 0.01 + aroNorm * 0.03;
   camAngle += camSpeed * 0.016;
-  const t = camAngle;
 
   // Base orbit at distance 2.2 with wobble toward/away from shapes
-  const baseDist = 2.2 + Math.sin(t * 0.07) * 0.4;
-  const azimuth = t * 0.12 + Math.sin(t * 0.05) * 0.4;
-  const inclination = Math.sin(t * 0.08) * 0.35;
-  const cosIncl = Math.cos(inclination);
+  const baseDist    = 2.2 + Math.sin(camAngle * 0.07) * 0.4;
+  const azimuth     = camAngle * 0.12 + Math.sin(camAngle * 0.05) * 0.4;
+  const inclination = Math.sin(camAngle * 0.08) * 0.35;
+  const cosIncl     = Math.cos(inclination);
 
   camera.position.set(
     Math.sin(azimuth) * cosIncl * baseDist,
@@ -341,14 +312,13 @@ function animate() {
     Math.cos(azimuth) * cosIncl * baseDist
   );
   // Look slightly off-center for more cinematic feel
-  const lookY = Math.sin(t * 0.06) * 0.3;
+  const lookY = Math.sin(camAngle * 0.06) * 0.3;
   camera.lookAt(0, lookY, 0);
 
   // intensity skaluje bloom - pri vyssi intensity castice vic "zari"
   bloomPass.strength = (0.4 + sAro * 0.15) * params.intensity;
 
   composer.render();
-  updateDebug(f);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

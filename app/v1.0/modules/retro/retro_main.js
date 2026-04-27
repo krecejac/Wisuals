@@ -261,19 +261,16 @@ const CITY_Z_NEAR = GRID_NEAR_Z + 1.5;
 
 const cityBuildings = [];
 
-function _makeBuildingPair(slotIndex) {
+function makeBuildingPair(slotIndex) {
   const rng = seededRand(slotIndex * 12345);
   const w = 1.8 + rng() * 3.2;
   const h = 3.0 + rng() * 10.0;
   const d = 1.6 + rng() * 2.4;
-  
-  // safe zone: po klubovem testu se ukazalo ze CRT TVky maji overscan
-  // a navic Resolume nam obraz jeste skaluje, takze baraky se musi
-  // vejit do stredu sceny, ne ke kraji. Drzime baraky priblizne nad
-  // urovni cesty aby pri scaling/overscanu nezmizely za ramem TVky.
-  const baseOffsetFrac = 0.16;
-  const randomShiftFrac = rng() * 0.20;
-  const xFrac = baseOffsetFrac + randomShiftFrac + (w / GRID_W);
+
+  // safe zone: po klubovem testu CRT TVky mely overscan + Resolume jeste
+  // obraz skaloval, takze baraky se musi drzet vic ke stredu, jinak
+  // zmizi za ramem TVky.
+  const xFrac = 0.16 + rng() * 0.20 + (w / GRID_W);
 
   const wSeg = Math.max(1, Math.round(w / 1.8));
   const hSeg = Math.max(2, Math.round(h / 1.6));
@@ -281,8 +278,7 @@ function _makeBuildingPair(slotIndex) {
 
   const z = CITY_Z_FAR + (slotIndex / POOL_PAIRS) * GRID_D;
 
-  const sides = [-1, 1];
-  for (const side of sides) {
+  for (const side of [-1, 1]) {
     const fill = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), buildingFillMat);
     const wire = new THREE.LineSegments(makeBoxGridLines(w, h, d, wSeg, hSeg, dSeg), buildingLineMat);
 
@@ -290,16 +286,15 @@ function _makeBuildingPair(slotIndex) {
     fgScene.add(fill);
     fgScene.add(wire);
 
-    // active = the scene currently wants this prop to exist at all.
-    // the per-frame visible flag is set later based on whether it's already
-    // crossed the horizon — that way props don't "pop" into full size
-    // right next to the camera after respawn.
+    // active = scena tenhle prop chce. visible se nastavi az ve framu podle
+    // toho, jestli uz prosel horizontem - aby baraky neskocily v plne
+    // velikosti hned u kamery po respawnu.
     cityBuildings.push({ fill, wire, xFrac, side, h, z, active: false });
   }
 }
 
 for (let i = 0; i < POOL_PAIRS; i++) {
-  _makeBuildingPair(i);
+  makeBuildingPair(i);
 }
 
 // per-prop alpha driven by z position: fades in as a prop emerges from the
@@ -313,35 +308,34 @@ function propZAlpha(z) {
   return Math.max(0, Math.min(inPart, outPart, 1));
 }
 
-function updateCityBuildings(dt, bassLong, highLong, pulse) {
+function updateCityBuildings(dt, bassLong, highLong) {
   const dz = SCROLL_SPEED * (GRID_D / (ROWS - 1)) * dt;
-  for (const b of cityBuildings) {
-    if (!b.active) continue;
+  for (const building of cityBuildings) {
+    if (!building.active) continue;
 
-    // scroll forward; once we're past the camera wrap to the far horizon.
-    // the zAlpha fade zones handle the in/out so nothing visually pops.
-    b.z += dz;
-    if (b.z > CITY_Z_NEAR) b.z -= (CITY_Z_NEAR - CITY_Z_FAR);
+    // scrolluju dopredu; jakmile prejedu kameru, wrap zpet na horizont.
+    // zAlpha fade zony resi pop in / pop out
+    building.z += dz;
+    if (building.z > CITY_Z_NEAR) building.z -= (CITY_Z_NEAR - CITY_Z_FAR);
 
-    const x = b.side * b.xFrac * (GRID_W / 2);
+    const x = building.side * building.xFrac * (GRID_W / 2);
 
-    // long bass on the left, long highs on the right. no sharp beat spike
-    // here anymore — the instant "pulse" was what made the buildings look
-    // like they were stuttering on strong bass hits. bass is already smoothed
-    // with a slow EMA (~0.5s), so the city just breathes instead of snapping.
-    const sideFreq = b.side < 0 ? bassLong : highLong;
+    // levy side reaguje na bass, pravy na highs. Beat pulse jsem vyhodil -
+    // delal to ze baraky pri silnym basu skakali, vypadalo to jako lag.
+    // longBass uz je smoothovany pres pomalou EMA (~0.5s), takze mesto
+    // jen "dycha", neskace.
+    const sideFreq   = building.side < 0 ? bassLong : highLong;
     const musicScale = 1.0 + sideFreq * 0.4;
-    const yScale     = sceneAlpha * propZAlpha(b.z) * musicScale;
-    const centerY    = (b.h * yScale) / 2;
+    const yScale     = sceneAlpha * propZAlpha(building.z) * musicScale;
+    const centerY    = (building.h * yScale) / 2;
 
-    b.fill.position.set(x, centerY, b.z);
-    b.wire.position.set(x, centerY, b.z);
-    // Math.max keeps the scale slightly positive so Three.js doesn't trip
-    // on a zero scale when sceneAlpha or zAlpha hit 0 exactly.
-    b.fill.scale.y = Math.max(yScale, 0.0001);
-    b.wire.scale.y = Math.max(yScale, 0.0001);
-    b.fill.visible = true;
-    b.wire.visible = true;
+    building.fill.position.set(x, centerY, building.z);
+    building.wire.position.set(x, centerY, building.z);
+    // Math.max drzi scale lehce nad nulou, jinak Three.js stveka pri 0
+    building.fill.scale.y = Math.max(yScale, 0.0001);
+    building.wire.scale.y = Math.max(yScale, 0.0001);
+    building.fill.visible = true;
+    building.wire.visible = true;
   }
 }
 
@@ -768,9 +762,9 @@ const currentRow = new Float32Array(COLS);
 const analyzer   = window.parent.sharedAudio;
 let audioStarted = !!analyzer;
 if (analyzer) {
-  // onBeat spikes smoothBeat (fast, for the sun/road flash) AND beatLong
-  // (slow, for the sweeping building pulse). both decay in animate().
-  analyzer.onBeat = () => { smoothBeat = 1; beatLong = 1; };
+  // onBeat triggne smoothBeat (rychly, slunce a silnice flashnou). decay
+  // dela animate() loop.
+  analyzer.onBeat = () => { smoothBeat = 1; };
 }
 
 function readFFT() {
@@ -824,12 +818,10 @@ let smoothBeat = 0;
 let smoothBass = 0;
 let smoothHigh = 0;
 
-// separate long-form envelopes driven ONLY by the buildings. they move
-// slower than smoothBass/smoothBeat so the city sways rather than flickers
-// — the small fast smoothBeat was reading as lag instead of a music pulse.
+// pomale envelopy ciste pro baraky - aby mesto dychalo a neflikovalo.
+// rychly smoothBeat predtim na barakach vypadal spis jako lag.
 let longBass  = 0;
 let longHigh  = 0;
-let beatLong  = 0;
 
 let scrollPos  = 0;
 let roadScroll = 0;   // road scroll offset, sent to the road shader
@@ -880,12 +872,10 @@ function animate() {
     smoothBass += (bassNorm - smoothBass) * smoothAlpha;
     smoothHigh += (highNorm - smoothHigh) * smoothAlpha;
 
-    // long envelopes — ~0.5s time constant on bass/high, ~0.8s on beat.
-    // used by the building pulse only, so the city breathes slowly while
-    // the sun and road still flash on the fast beat.
+    // long envelopes (~0.5s casova konstanta) jen pro baraky, at mesto
+    // pomalu dycha a slunce/silnice porad flashnou na rychly beat
     longBass += (bassNorm - longBass) * 0.04;
     longHigh += (highNorm - longHigh) * 0.04;
-    beatLong *= Math.exp(-1.2 * dt);
 
     let currentBpm = f.bpm;
     if (currentBpm < 1.0) currentBpm = 120.0;
@@ -960,7 +950,7 @@ function animate() {
   // props scroll continuously — per-prop zAlpha handles the grow/shrink as
   // each one enters from the horizon and leaves at the camera side, while
   // sceneAlpha handles the scenery-wide transitions on top of that
-  updateCityBuildings(dt, longBass, longHigh, beatLong);
+  updateCityBuildings(dt, longBass, longHigh);
   updatePalms(dt, now / 1000);
 
   bgMat.uniforms.uTime.value  += dt;

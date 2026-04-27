@@ -33,10 +33,6 @@ export const RING_SIZE = 24;
 export const RING_W    = 480;
 export const RING_H    = 270;
 
-// prah pro "silny beat". EMA smoothed bass range je cca 0..0.6, nad 0.45 uz
-// je silny kop a triggneme random event (zoom punch / rgb tear).
-export const STRONG_BEAT_THRESHOLD = 0.45;
-
 // --- SHADER SOUBORY ---
 // Vsechny glsl se stahnou naraz pres fetch() pri startu.
 export const SHADER_FILES = {

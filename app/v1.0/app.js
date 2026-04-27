@@ -64,8 +64,8 @@
   const selPrimary   = document.getElementById('selPrimary');
   const selSecondary = document.getElementById('selSecondary');
 
-  // ── shared state with the iframe modules ──────────────────────────────
-  // iframes read these via window.parent.sharedAudio / sharedParams
+  // shared state with the iframe modules - iframes read these via
+  // window.parent.sharedAudio / sharedParams (same-origin)
   window.sharedAudio  = null;
   window.sharedParams = {
     sensitivity: parseFloat(sldSensitivity.value),
@@ -81,23 +81,15 @@
   const DEFAULT_MODULE = 'retro';
   const HIDE_DELAY_MS  = 3000;
 
-  // which audio features each module actually visualises. features not used
-  // by the active module show up as "n/a" in the HUD so it's clear the viz
-  // isn't reacting to them (instead of a lifeless real value that does nothing)
-  // Pro kazdy modul transitive closure pouzitych priznaku - i nepris
-  // pres mezivypocty:
-  //   mood   = bpm + rms + centroid + key.isMajor + chord
-  //   bpm    = pocita se ze spectral flux (novelty function)
-  //   key    = korelace HPCP chroma vektoru s tonalitnimi profily
-  //   chord  = stejny chroma proti 24 sablonam tridi
-  // Kdyz modul cte cokoli odvozene, primo se zapocitavaji i upstream features.
-  // false => "n/a" v panelu (sedy pruh) aby bylo videt ze modul tu vec neresi.
+  // Pro kazdy modul transitive closure pouzitych priznaku - i kdyz se priznak
+  // pouziva pres mezivypocty (mood pouziva bpm+rms+centroid+chord, takze
+  // kdyz modul cte mood, ma tu i bpm/rms/centroid).
+  // false => "n/a" v panelu (sedy pruh) at je videt, ze modul tu vec neresi.
   const MODULE_FEATURES = {
-    // retro: direct(bass, high, bpm, key, beat) -> +flux(via bpm) +chroma(via key)
+    // retro: bass/high/bpm/key/beat primo, flux pres bpm, chroma pres key
     retro: { bpm: true, key: true, chord: false, mood: false, bass: true, mid: false, high: true, beat: true, rms: false, flux: true, centroid: false, chroma: true },
-    // flow: pres mood + chord + flux primo -> ve vysledku vse krome mid? mid je primo. Vsechno.
+    // flow a video pouzivaji vsechno
     flow:  { bpm: true, key: true, chord: true,  mood: true,  bass: true, mid: true,  high: true, beat: true, rms: true,  flux: true, centroid: true,  chroma: true },
-    // video: tempo_scrub bpm, kaleidoscope mood, colorshift key, primo flux+centroid -> taky vse
     video: { bpm: true, key: true, chord: true,  mood: true,  bass: true, mid: true,  high: true, beat: true, rms: true,  flux: true, centroid: true,  chroma: true },
   };
 
@@ -124,7 +116,7 @@
 
   function resetPrepared() {
     if (preparedStream) {
-      preparedStream.getTracks().forEach(t => t.stop());
+      preparedStream.getTracks().forEach(track => track.stop());
     }
     if (tabBoostCtx) {
       tabBoostCtx.close().catch(() => {});
@@ -132,16 +124,15 @@
     }
     preparedStream = null;
     preparedSource = null;
-    srcCards.forEach(c => {
-      c.classList.remove('selected');
-      const status = c.querySelector('.status');
-      // hardware card uses 'idle' but its initial label is 'not detected';
-      // re-derive from data-status so we restore the right string per card
-      const ds = status.dataset.status;
-      status.textContent =
-        ds === 'setup' ? 'setup required' :
-        c.dataset.source === 'hw' ? 'not detected' :
-        'not set';
+    srcCards.forEach(card => {
+      card.classList.remove('selected');
+      const status = card.querySelector('.status');
+      // hw karta ma jiny initial label nez ostatni, tak si vyberu spravny
+      // podle data-status (idle/setup) a podle data-source
+      let label = 'not set';
+      if (status.dataset.status === 'setup') label = 'setup required';
+      else if (card.dataset.source === 'hw') label = 'not detected';
+      status.textContent = label;
       status.classList.remove('status-ok');
     });
     footPick.textContent = 'nothing selected';
@@ -149,11 +140,11 @@
   }
 
   function markCardReady(sourceKey, label) {
-    srcCards.forEach(c => {
-      const isSelected = c.dataset.source === sourceKey;
-      c.classList.toggle('selected', isSelected);
-      const status = c.querySelector('.status');
+    srcCards.forEach(card => {
+      const isSelected = card.dataset.source === sourceKey;
+      card.classList.toggle('selected', isSelected);
       if (isSelected) {
+        const status = card.querySelector('.status');
         status.textContent = 'OK';
         status.classList.add('status-ok');
       }
@@ -227,9 +218,9 @@
       probe.getTracks().forEach(t => t.stop());
 
       const devices = await navigator.mediaDevices.enumerateDevices();
-      const mics = devices.filter(d => d.kind === 'audioinput');
-      micDeviceSel.innerHTML = mics.map((m, i) =>
-        `<option value="${m.deviceId}">${m.label || 'Vstup ' + (i + 1)}</option>`
+      const inputs = devices.filter(device => device.kind === 'audioinput');
+      micDeviceSel.innerHTML = inputs.map((device, idx) =>
+        `<option value="${device.deviceId}">${device.label || 'Vstup ' + (idx + 1)}</option>`
       ).join('');
 
       // picker presunu do karty podle toho, na ktere se klikalo
@@ -422,13 +413,13 @@
 
   // ═══ sliders ═════════════════════════════════════════════════════════════
 
-  function wireSlider(sld, valEl, key) {
+  function wireSlider(slider, valEl, key) {
     const update = () => {
-      const v = parseFloat(sld.value);
-      window.sharedParams[key] = v;
-      valEl.textContent = v.toFixed(2);
+      const value = parseFloat(slider.value);
+      window.sharedParams[key] = value;
+      valEl.textContent = value.toFixed(2);
     };
-    sld.addEventListener('input', update);
+    slider.addEventListener('input', update);
     update();
   }
 
@@ -581,42 +572,42 @@
   function pushFlux(value) {
     fluxHistory[fluxHead] = value;
     fluxHead = (fluxHead + 1) % FLUX_HISTORY_LEN;
-    // adaptive scaling: max from history with floor 1, decays slowly
-    let m = 1;
+    // adaptivni max z historie, floor 1, pomalu decays
+    let peak = 1;
     for (let i = 0; i < FLUX_HISTORY_LEN; i++) {
-      if (fluxHistory[i] > m) m = fluxHistory[i];
+      if (fluxHistory[i] > peak) peak = fluxHistory[i];
     }
-    fluxMaxRecent = fluxMaxRecent * 0.95 + m * 0.05;
+    fluxMaxRecent = fluxMaxRecent * 0.95 + peak * 0.05;
   }
 
   function drawFluxSpark() {
     if (!fluxCtx) return;
-    const w = hudFlux.width;
-    const h = hudFlux.height;
-    fluxCtx.clearRect(0, 0, w, h);
+    const width  = hudFlux.width;
+    const height = hudFlux.height;
+    fluxCtx.clearRect(0, 0, width, height);
     fluxCtx.fillStyle = '#d266ff';
-    const barW = w / FLUX_HISTORY_LEN;
+    const barW = width / FLUX_HISTORY_LEN;
     for (let i = 0; i < FLUX_HISTORY_LEN; i++) {
-      // start oldest at left, newest on right
-      const idx = (fluxHead + i) % FLUX_HISTORY_LEN;
-      const v = fluxHistory[idx] / Math.max(1, fluxMaxRecent);
-      const barH = Math.max(1, v * h);
-      fluxCtx.fillRect(i * barW, h - barH, barW - 0.5, barH);
+      // nejstarsi vzorek vlevo, nejnovejsi vpravo
+      const ringIdx = (fluxHead + i) % FLUX_HISTORY_LEN;
+      const norm    = fluxHistory[ringIdx] / Math.max(1, fluxMaxRecent);
+      const barH    = Math.max(1, norm * height);
+      fluxCtx.fillRect(i * barW, height - barH, barW - 0.5, barH);
     }
   }
 
   function drawFluxNa() {
     if (!fluxCtx) return;
-    const w = hudFlux.width;
-    const h = hudFlux.height;
-    fluxCtx.clearRect(0, 0, w, h);
+    const width  = hudFlux.width;
+    const height = hudFlux.height;
+    fluxCtx.clearRect(0, 0, width, height);
     fluxCtx.fillStyle = '#1c1c22';
-    fluxCtx.fillRect(0, 0, w, h);
+    fluxCtx.fillRect(0, 0, width, height);
     fluxCtx.fillStyle = '#555';
     fluxCtx.font = 'italic 10px ui-monospace, monospace';
     fluxCtx.textAlign = 'center';
     fluxCtx.textBaseline = 'middle';
-    fluxCtx.fillText('n/a', w / 2, h / 2);
+    fluxCtx.fillText('n/a', width / 2, height / 2);
   }
 
   // beat indicator: timestamp of last detected beat
@@ -710,16 +701,16 @@
         drawFluxNa();
       }
 
-      // Chroma: 12 vertical bars, dominant note highlighted; n/a => gray
+      // Chroma: 12 vertikalnich pruhu, dominantni nota zvyraznena; n/a => sediva
       if (map.chroma && features.chroma && hudChroma.length === 12) {
-        let maxIdx = 0, maxVal = 0;
+        let dominantIdx = 0, dominantVal = 0;
         for (let i = 0; i < 12; i++) {
-          if (features.chroma[i] > maxVal) { maxVal = features.chroma[i]; maxIdx = i; }
+          if (features.chroma[i] > dominantVal) { dominantVal = features.chroma[i]; dominantIdx = i; }
         }
         for (let i = 0; i < 12; i++) {
-          const v = Math.min(1, Math.max(0, features.chroma[i] || 0));
-          hudChroma[i].style.height = (v * 100).toFixed(0) + '%';
-          hudChroma[i].classList.toggle('dom', i === maxIdx && maxVal > 0.05);
+          const norm = Math.min(1, Math.max(0, features.chroma[i] || 0));
+          hudChroma[i].style.height = (norm * 100).toFixed(0) + '%';
+          hudChroma[i].classList.toggle('dom', i === dominantIdx && dominantVal > 0.05);
           hudChroma[i].classList.remove('na');
         }
       } else {
