@@ -278,12 +278,13 @@ function animate() {
   sAro += (f.arousal - sAro) * moodSpeed;
 
   // Intensity pushes the mood toward whatever corner it leans into.
-  // High slider = more aggressive emotion (saturated corner colour, fast
-  // particle flow). Low slider = mood gets pulled toward neutral centre
-  // so the visual stays calm regardless of music. Clamp to keep the
-  // Russell circumplex range valid.
-  const sValOut = Math.max(-1, Math.min(1, sVal * params.intensity));
-  const sAroOut = Math.max(-1, Math.min(1, sAro * params.intensity));
+  // Power curve with exponent < 1 always pulls magnitude toward 1
+  // (output is closer to +/-1 than the input), so intensity never drags
+  // mood back to neutral. Higher slider = smaller exponent = stronger
+  // corner saturation. At intensity 0.3 push is mild, at 2.0 it is heavy.
+  const moodPower = 1 / (1 + params.intensity);
+  const sValOut = Math.sign(sVal) * Math.pow(Math.abs(sVal), moodPower);
+  const sAroOut = Math.sign(sAro) * Math.pow(Math.abs(sAro), moodPower);
 
   // Time advances based on arousal. Cubic curve so mid arousal is still slow.
   const aroNorm = (sAroOut + 1) * 0.5;
