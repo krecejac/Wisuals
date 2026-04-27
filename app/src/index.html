@@ -25,118 +25,50 @@
         <p class="hero-sub">Web based, easy to use, audio reactive visualiser.</p>
       </div>
 
-      <div class="warn">
-        <div class="warn-head">
+      <details class="warn warn-collapsed">
+        <summary>
           <span class="warn-tag">Photosensitivity</span>
           <span class="warn-sub">epileptic seizure trigger</span>
-        </div>
+        </summary>
         <p>
           <strong>This app contains rapidly flashing visuals and fast colour changes.</strong>
           Do not use if you suffer from photosensitive epilepsy or a related condition.
         </p>
-      </div>
+      </details>
 
-      <h2 class="step-lbl"><span class="step-num">01</span> Audio source</h2>
       <p class="lede">
-        Pick <strong>one</strong> input. Some sources need browser permission.
-        Press the button on the card and confirm the dialog.
+        Pick how you want to feed audio to the visualiser.
       </p>
 
-      <!-- 01: microphone -->
-      <div class="src-card" data-source="mic">
-        <div class="src-icon">&#127908;</div>
-        <div class="src-body">
-          <div class="src-head">
-            <h3>Microphone</h3>
-            <span class="badge badge-gold">easiest</span>
-            <span class="badge badge-bad">worse audio quality</span>
-          </div>
-          <p class="src-desc">
-            Built-in microphone or USB headset. Fast to test,
-            but it also picks up sound from the room.
-          </p>
-          <div id="micPickerWrap" class="mic-picker hidden">
-            <label for="micDevice">input:</label>
-            <select id="micDevice"></select>
-          </div>
+      <div class="connect-options">
+        <div class="connect-row">
+          <button class="big-btn" id="btnConnectAudio">
+            <span class="big-btn-title">Connect audio</span>
+            <span class="big-btn-sub">microphone, line-in, system audio</span>
+          </button>
+          <button class="help-btn" id="btnHelp" type="button" aria-label="Help" aria-expanded="false">?</button>
         </div>
-        <div class="src-side">
-          <span class="status" data-status="idle">not set</span>
-          <button class="btn2" id="btnMic">Allow</button>
-        </div>
+
+        <button class="big-btn" id="btnTabShare">
+          <span class="big-btn-title">Share a browser tab</span>
+          <span class="big-btn-sub">grab audio from YouTube, Spotify Web, SoundCloud (Chromium only)</span>
+        </button>
       </div>
 
-      <!-- 02: shared browser tab -->
-      <div class="src-card" data-source="tab">
-        <div class="src-icon">&#9783;</div>
-        <div class="src-body">
-          <div class="src-head">
-            <h3>Shared browser tab</h3>
-            <span class="badge badge-gold">easiest</span>
-          </div>
-          <p class="src-desc">
-            Cleanest input for streams (Spotify Web, YouTube, SoundCloud).
-            Audio goes straight from the tab, no background noise.
-          </p>
-          <div class="src-hint">&rarr; tick "Share tab audio" in the dialog</div>
-        </div>
-        <div class="src-side">
-          <span class="status" data-status="idle">not set</span>
-          <button class="btn2" id="btnTabShare">Share</button>
-        </div>
-      </div>
-
-      <!-- 03: hardware -->
-      <div class="src-card" data-source="hw">
-        <div class="src-icon">&#127899;</div>
-        <div class="src-body">
-          <div class="src-head">
-            <h3>Hardware &middot; line-in / audio interface</h3>
-            <span class="badge badge-easy">recommended</span>
-          </div>
-          <p class="src-desc">
-            USB interface, mixer, turntable through a phono pre-amp,
-            3.5 mm jack. Pick the input device from the list.
-          </p>
-          <div class="src-hint">&rarr; pick a device from the list</div>
-        </div>
-        <div class="src-side">
-          <span class="status" data-status="idle">not detected</span>
-          <button class="btn2" id="btnHw">Scan</button>
-        </div>
-      </div>
-
-      <!-- 04: system loopback - bottom, recommended for best quality -->
-      <div class="src-card" data-source="loopback">
-        <div class="src-icon">&#8634;</div>
-        <div class="src-body">
-          <div class="src-head">
-            <h3>System loopback</h3>
-            <span class="badge badge-easy">recommended</span>
-          </div>
-          <p class="src-desc">
-            Everything that is currently playing on the device (Spotify desktop,
-            a game, another browser). Best audio quality, but you need a virtual
-            device for it.
-          </p>
-          <ul class="src-lines">
-            <li>Linux &middot; PulseAudio <code>monitor</code> device</li>
-            <li>Windows &middot; WASAPI loopback / VB-Audio Cable</li>
-            <li>macOS &middot; BlackHole or Soundflower &rarr; pick in System Settings</li>
-          </ul>
-        </div>
-        <div class="src-side">
-          <span class="status status-warn" data-status="setup">setup required</span>
-          <button class="btn2" id="btnLoopback">Pick input</button>
-        </div>
-      </div>
+      <aside class="help-panel hidden" id="helpPanel">
+        <h3>How to pick an audio source</h3>
+        <p><strong>Connect audio</strong> opens your browser's audio device dialog. Pick any input that shows up:</p>
+        <ul>
+          <li><strong>Microphone</strong> — easiest, just for testing</li>
+          <li><strong>Monitor of …</strong> (Linux) — captures everything playing on the system. Best quality.</li>
+          <li><strong>Stereo Mix / WASAPI loopback</strong> (Windows) — same idea, may need to enable in audio settings</li>
+          <li><strong>Line-in / USB audio interface</strong> — VJ setup with a mixer, turntable through a phono pre-amp</li>
+        </ul>
+        <p><strong>Share a browser tab</strong> taps audio straight from a Chromium tab (YouTube, Spotify Web). Cleanest signal, but only works in Chrome / Brave / Edge.</p>
+        <p class="help-tip">If you do not see the source you want, grant microphone permission once. Some browsers hide virtual devices until permission is given.</p>
+      </aside>
 
       <p id="landingError" class="error hidden"></p>
-
-      <div class="launch-bar">
-        <button class="cta cta-big" id="btnLaunch" disabled>LAUNCH &rarr;</button>
-        <span class="foot-pick" id="footPick">nothing selected</span>
-      </div>
 
     </div>
   </section>

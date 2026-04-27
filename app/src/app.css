@@ -1043,194 +1043,149 @@ input[type="range"]::-moz-range-thumb {
   margin-bottom: 12px;
 }
 
-/* photosens warning box */
+/* photosens warning, collapsible via <details>. Closed by default so it
+   does not push the connect buttons below the fold. */
 .warn {
   border: 1px solid var(--amber);
-  padding: 16px 18px;
+  padding: 0;
   background: rgba(255, 184, 77, 0.04);
   margin: 20px 0 28px;
   font-size: 0.92rem;
   line-height: 1.55;
   color: var(--fg-dim);
 }
-.warn-head {
+.warn summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 12px 18px;
   display: flex;
   align-items: baseline;
   gap: 10px;
-  margin-bottom: 8px;
   font-family: var(--font-mono);
   font-size: 0.75rem;
   letter-spacing: 0.12em;
 }
+.warn summary::-webkit-details-marker { display: none; }
+.warn summary::before {
+  content: "+";
+  color: var(--amber);
+  font-weight: 700;
+  margin-right: 6px;
+  display: inline-block;
+  width: 0.7em;
+  transition: transform 0.15s;
+}
+.warn[open] summary::before { content: "−"; }
 .warn-tag {
   color: var(--amber);
   font-weight: 700;
   text-transform: uppercase;
 }
 .warn-sub { color: var(--fg-mute); }
-.warn p { margin-bottom: 10px; }
-.warn strong { color: var(--fg); }
-.ack {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.85rem;
-  color: var(--fg-dim);
-  cursor: pointer;
-  user-select: none;
+.warn p {
+  margin: 0;
+  padding: 0 18px 14px;
 }
-.ack input { accent-color: var(--accent); }
+.warn strong { color: var(--fg); }
 
-/* audio source cards */
-.src-card {
-  display: grid;
-  grid-template-columns: 40px 1fr auto;
-  gap: 16px;
-  padding: 16px 18px;
+/* connect options: two big stacked buttons, with help next to the first */
+.connect-options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 8px 0 24px;
+}
+.connect-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.connect-row .big-btn { flex: 1; }
+
+.big-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  padding: 22px 26px;
   background: var(--bg-panel);
   border: 1px solid var(--border-hi);
-  margin-bottom: 12px;
-  transition: border-color 0.15s, background 0.15s;
+  color: var(--fg);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
 }
-.src-card:hover { border-color: var(--border-em); }
-.src-card.selected {
+.big-btn:hover {
   border-color: var(--accent);
-  background: rgba(255, 46, 136, 0.04);
+  background: rgba(255, 46, 136, 0.06);
 }
-.src-icon {
-  font-size: 1.3rem;
-  color: var(--fg-dim);
-  padding-top: 2px;
-}
-.src-body { min-width: 0; }
-.src-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 4px;
-}
-.src-head h3 {
-  font-size: 1rem;
+.big-btn:active { transform: translateY(1px); }
+.big-btn-title {
+  font-size: 1.15rem;
   font-weight: 700;
+  letter-spacing: 0.04em;
   color: var(--fg);
 }
-.src-desc {
-  font-size: 0.88rem;
-  color: var(--fg-dim);
-  margin-bottom: 10px;
-  line-height: 1.5;
-}
-.src-code {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  padding: 8px 10px;
-  background: var(--bg-deep);
-  border-left: 2px solid var(--accent);
-  color: var(--cool);
-  margin-bottom: 6px;
-  overflow-x: auto;
-}
-.code-lbl {
-  color: var(--fg-mute);
-  margin-right: 8px;
-}
-.src-hint {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--fg-mute);
-}
-.src-lines {
-  list-style: none;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  color: var(--fg-dim);
-}
-.src-lines li { margin: 3px 0; }
-.src-lines code {
-  background: var(--bg-deep);
-  color: var(--cool);
-  padding: 1px 5px;
-  font-size: 0.85em;
-}
-
-/* right column of the card: status above the button */
-.src-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-  padding-top: 2px;
-}
-.status {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--fg-mute);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.status-warn { color: var(--amber); }
-.status-ok   { color: var(--cool); }
-
-/* badge chips: "recommended", "system audio" etc. */
-.badge {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  padding: 2px 7px;
-  letter-spacing: 0.1em;
-  text-transform: lowercase;
-}
-.badge-rec {
-  color: var(--accent-hi);
-  background: var(--accent-dim);
-  border: 1px solid var(--accent);
-}
-.badge-sys {
-  color: var(--cool);
-  background: var(--cool-dim);
-  border: 1px solid var(--cool);
-}
-.badge-easy {
-  color: var(--cool);
-  background: var(--cool-dim);
-  border: 1px solid var(--cool);
-}
-.badge-gold {
-  color: var(--amber);
-  background: rgba(255, 184, 77, 0.15);
-  border: 1px solid var(--amber);
-}
-.badge-bad {
-  color: #ff5566;
-  background: rgba(255, 85, 102, 0.12);
-  border: 1px solid #ff5566;
-}
-
-/* launch bar with the start button, sits right below the cards */
-.launch-bar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  margin: 32px 0 24px;
-}
-.foot-pick {
+.big-btn-sub {
   font-family: var(--font-mono);
   font-size: 0.78rem;
   color: var(--fg-dim);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
-.cta-big {
-  font-size: 1.1rem;
-  padding: 14px 48px;
-  letter-spacing: 0.2em;
+
+/* help button, square, sits next to Connect Audio */
+.help-btn {
+  width: 50px;
+  flex-shrink: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-hi);
+  color: var(--fg-dim);
+  font-size: 1.4rem;
   font-weight: 700;
-  box-shadow: 0 0 24px rgba(255, 46, 136, 0.35);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
 }
-.cta-big:not(:disabled):hover {
-  box-shadow: 0 0 32px rgba(255, 46, 136, 0.6);
+.help-btn:hover {
+  border-color: var(--cool);
+  color: var(--cool);
 }
-.cta-big:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-  box-shadow: none;
+.help-btn[aria-expanded="true"] {
+  border-color: var(--cool);
+  color: var(--cool);
+  background: var(--cool-dim);
+}
+
+/* help panel, slide-down below the buttons */
+.help-panel {
+  border: 1px solid var(--border-hi);
+  border-left: 3px solid var(--cool);
+  background: var(--bg-panel);
+  padding: 16px 20px;
+  margin: -10px 0 24px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--fg-dim);
+}
+.help-panel h3 {
+  font-size: 0.95rem;
+  margin-bottom: 8px;
+  color: var(--fg);
+}
+.help-panel ul {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.help-panel li {
+  padding: 3px 0;
+}
+.help-panel strong { color: var(--fg); }
+.help-tip {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 0.84rem;
+  color: var(--fg-mute);
 }

@@ -20,18 +20,13 @@
   const debugHud     = document.getElementById('featuresPanel');
   const landingError = document.getElementById('landingError');
 
-  const btnTabShare   = document.getElementById('btnTabShare');
-  const btnMic        = document.getElementById('btnMic');
-  const btnLoopback   = document.getElementById('btnLoopback');
-  const btnHw         = document.getElementById('btnHw');
-  const btnLaunch     = document.getElementById('btnLaunch');
-  const micPickerWrap = document.getElementById('micPickerWrap');
-  const micDeviceSel  = document.getElementById('micDevice');
-  const footPick      = document.getElementById('footPick');
-  const srcCards      = document.querySelectorAll('.src-card');
-  const btnDebug      = document.getElementById('btnDebug');
-  const btnFullscreen = document.getElementById('btnFullscreen');
-  const btnExit       = document.getElementById('btnExit');
+  const btnTabShare      = document.getElementById('btnTabShare');
+  const btnConnectAudio  = document.getElementById('btnConnectAudio');
+  const btnHelp          = document.getElementById('btnHelp');
+  const helpPanel        = document.getElementById('helpPanel');
+  const btnDebug         = document.getElementById('btnDebug');
+  const btnFullscreen    = document.getElementById('btnFullscreen');
+  const btnExit          = document.getElementById('btnExit');
 
   const modButtons = document.querySelectorAll('.mod-btn');
 
@@ -113,55 +108,10 @@
     landingError.textContent = '';
   }
 
-  // Hold the picked stream and source until user clicks LAUNCH.
-  // When user picks a different card, close the previous stream first.
-  let preparedStream = null;
-  let preparedSource = null;
-
-  function resetPrepared() {
-    if (preparedStream) {
-      preparedStream.getTracks().forEach(track => track.stop());
-    }
-    if (tabBoostCtx) {
-      tabBoostCtx.close().catch(() => {});
-      tabBoostCtx = null;
-    }
-    preparedStream = null;
-    preparedSource = null;
-    srcCards.forEach(card => {
-      card.classList.remove('selected');
-      const status = card.querySelector('.status');
-      // hw card has different initial label than the others, pick the right
-      // one based on data-status (idle/setup) and data-source
-      let label = 'not set';
-      if (status.dataset.status === 'setup') label = 'setup required';
-      else if (card.dataset.source === 'hw') label = 'not detected';
-      status.textContent = label;
-      status.classList.remove('status-ok');
-    });
-    footPick.textContent = 'nothing selected';
-    btnLaunch.disabled = true;
-  }
-
-  function markCardReady(sourceKey, label) {
-    srcCards.forEach(card => {
-      const isSelected = card.dataset.source === sourceKey;
-      card.classList.toggle('selected', isSelected);
-      if (isSelected) {
-        const status = card.querySelector('.status');
-        status.textContent = 'OK';
-        status.classList.add('status-ok');
-      }
-    });
-    preparedSource = sourceKey;
-    footPick.textContent = label;
-    btnLaunch.disabled = false;
-  }
-
   // Tab share. Primary path on Chromium, user picks a tab + audio.
+  // After a successful grant we go straight into the visualiser.
   async function handleTabShare() {
     hideError();
-    resetPrepared();
     let displayStream;
     try {
       displayStream = await navigator.mediaDevices.getDisplayMedia({
@@ -186,8 +136,7 @@
     const audioOnlyStream = new MediaStream(audioTracks);
 
     // tab-capture mixer flattens transients, boost it before analysis
-    preparedStream = boostTabStream(audioOnlyStream);
-    markCardReady('tab', 'shared tab');
+    await startAudio(boostTabStream(audioOnlyStream));
   }
 
   // Tab-share only. Gain raises the level, highshelf pulls up the high
@@ -212,69 +161,52 @@
     return destination.stream;
   }
 
-  // Mic/loopback/hw. All three use getUserMedia + device picker.
-  // Only the on-card messaging differs, so one function handles all three.
-  async function handleDevicePick(sourceKey) {
+  // Single audio path. Browser device dialog handles the picker for us.
+  // Whatever input the user selects (mic, monitor, line-in, USB interface)
+  // comes back as a stream that we feed straight into the analyser.
+  async function handleConnectAudio() {
     hideError();
-    resetPrepared();
+    let stream;
     try {
-      // need permission before enumerateDevices, otherwise devices have no labels
-      const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
-      probe.getTracks().forEach(t => t.stop());
-
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      const inputs = devices.filter(device => device.kind === 'audioinput');
-      micDeviceSel.innerHTML = inputs.map((device, idx) =>
-        `<option value="${device.deviceId}">${device.label || 'Input ' + (idx + 1)}</option>`
-      ).join('');
-
-      // move picker into the card the user just clicked
-      const targetCard = document.querySelector(`.src-card[data-source="${sourceKey}"]`);
-      targetCard.querySelector('.src-body').appendChild(micPickerWrap);
-      micPickerWrap.classList.remove('hidden');
-
-      // open a stream on the default (first listed) device right away
-      await openDeviceStream(sourceKey);
-    } catch (err) {
-      showError('Could not access the microphone. Check browser permissions.');
-    }
-  }
-
-  async function openDeviceStream(sourceKey) {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: {
-          deviceId: { exact: micDeviceSel.value },
           echoCancellation: false,
           noiseSuppression: false,
           autoGainControl:  false,
         },
         video: false,
       });
-      preparedStream = stream;
-      const label = micDeviceSel.options[micDeviceSel.selectedIndex].textContent;
-      markCardReady(sourceKey, label);
     } catch (err) {
-      showError('Could not open the selected input.');
-    }
-  }
-
-  // when user changes the device dropdown, swap the stream
-  micDeviceSel.addEventListener('change', () => {
-    if (preparedSource && preparedSource !== 'tab') {
-      openDeviceStream(preparedSource);
-    }
-  });
-
-  // final launch. Triggered by clicking LAUNCH.
-  async function handleLaunch() {
-    hideError();
-    if (!preparedStream) {
-      showError('Pick an audio source first.');
+      if (err.name !== 'NotAllowedError') {
+        showError('Could not access audio. Check browser permissions.');
+      }
       return;
     }
-    await startAudio(preparedStream);
+    await startAudio(stream);
   }
+
+  // Help panel toggle. Click ? to open, click ? again or click outside
+  // to close. Closes itself on Escape too.
+  function setHelpOpen(open) {
+    helpPanel.classList.toggle('hidden', !open);
+    btnHelp.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  btnHelp.addEventListener('click', (event) => {
+    event.stopPropagation();
+    setHelpOpen(helpPanel.classList.contains('hidden'));
+  });
+  document.addEventListener('click', (event) => {
+    if (!helpPanel.classList.contains('hidden')
+        && !helpPanel.contains(event.target)
+        && event.target !== btnHelp) {
+      setHelpOpen(false);
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !helpPanel.classList.contains('hidden')) {
+      setHelpOpen(false);
+    }
+  });
 
   async function startAudio(stream) {
     const analyzer = new AudioAnalyzer();
@@ -298,16 +230,13 @@
     enterApp();
   }
 
+  btnConnectAudio.addEventListener('click', handleConnectAudio);
   btnTabShare.addEventListener('click', handleTabShare);
-  btnMic.addEventListener('click', () => handleDevicePick('mic'));
-  btnLoopback.addEventListener('click', () => handleDevicePick('loopback'));
-  btnHw.addEventListener('click', () => handleDevicePick('hw'));
-  btnLaunch.addEventListener('click', handleLaunch);
 
-  // ENTER on the landing page also launches
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && landingView.classList.contains('active') && !btnLaunch.disabled) {
-      handleLaunch();
+  // ENTER on the landing page = primary action (Connect audio)
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && landingView.classList.contains('active')) {
+      handleConnectAudio();
     }
   });
 
