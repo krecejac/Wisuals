@@ -22,6 +22,9 @@
 
   const btnTabShare      = document.getElementById('btnTabShare');
   const btnConnectAudio  = document.getElementById('btnConnectAudio');
+  const btnLaunch        = document.getElementById('btnLaunch');
+  const audioDeviceSel   = document.getElementById('audioDevice');
+  const connectPicker    = document.getElementById('connectPicker');
   const btnHelp          = document.getElementById('btnHelp');
   const helpPanel        = document.getElementById('helpPanel');
   const btnDebug         = document.getElementById('btnDebug');
@@ -161,15 +164,45 @@
     return destination.stream;
   }
 
-  // Single audio path. Browser device dialog handles the picker for us.
-  // Whatever input the user selects (mic, monitor, line-in, USB interface)
-  // comes back as a stream that we feed straight into the analyser.
+  // Two-step audio connect:
+  // 1. ask for mic permission, then enumerate devices and show our own
+  //    dropdown. Browsers do not expose device labels until permission
+  //    is granted, so we probe first.
+  // 2. user picks a device from the dropdown, then clicks Launch to enter
+  //    the visualiser. Picking the device pre-opens the stream so Launch
+  //    is instant.
+  let preparedStream = null;
   async function handleConnectAudio() {
     hideError();
-    let stream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+      probe.getTracks().forEach(track => track.stop());
+    } catch (err) {
+      if (err.name !== 'NotAllowedError') {
+        showError('Could not access audio. Check browser permissions.');
+      }
+      return;
+    }
+
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const inputs  = devices.filter(device => device.kind === 'audioinput');
+    audioDeviceSel.innerHTML = inputs.map((device, idx) =>
+      `<option value="${device.deviceId}">${device.label || 'Input ' + (idx + 1)}</option>`
+    ).join('');
+
+    connectPicker.classList.remove('hidden');
+    btnConnectAudio.classList.add('hidden');
+    btnLaunch.classList.remove('hidden');
+
+    await openDeviceStream();
+  }
+
+  async function openDeviceStream() {
+    try {
+      if (preparedStream) preparedStream.getTracks().forEach(track => track.stop());
+      preparedStream = await navigator.mediaDevices.getUserMedia({
         audio: {
+          deviceId: { exact: audioDeviceSel.value },
           echoCancellation: false,
           noiseSuppression: false,
           autoGainControl:  false,
@@ -177,12 +210,21 @@
         video: false,
       });
     } catch (err) {
-      if (err.name !== 'NotAllowedError') {
-        showError('Could not access audio. Check browser permissions.');
-      }
+      preparedStream = null;
+      showError('Could not open the selected input.');
+    }
+  }
+
+  // when user changes the dropdown, swap the stream so Launch picks it up
+  audioDeviceSel.addEventListener('change', openDeviceStream);
+
+  async function handleLaunch() {
+    hideError();
+    if (!preparedStream) {
+      showError('Pick an audio source first.');
       return;
     }
-    await startAudio(stream);
+    await startAudio(preparedStream);
   }
 
   // Help panel toggle. Click ? to open, click ? again or click outside
@@ -231,12 +273,15 @@
   }
 
   btnConnectAudio.addEventListener('click', handleConnectAudio);
+  btnLaunch.addEventListener('click', handleLaunch);
   btnTabShare.addEventListener('click', handleTabShare);
 
-  // ENTER on the landing page = primary action (Connect audio)
+  // ENTER on the landing page launches if a stream is ready, otherwise
+  // it triggers the connect audio flow as a shortcut for keyboard users.
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && landingView.classList.contains('active')) {
-      handleConnectAudio();
+      if (preparedStream) handleLaunch();
+      else handleConnectAudio();
     }
   });
 
@@ -259,11 +304,21 @@
       tabBoostCtx.close().catch(() => {});
       tabBoostCtx = null;
     }
+    if (preparedStream) {
+      preparedStream.getTracks().forEach(track => track.stop());
+      preparedStream = null;
+    }
     window.sharedAudio = null;
 
     // blank the iframe so the WebGL context gets released
     moduleFrame.src = 'about:blank';
     currentModule = null;
+
+    // reset connect-audio card to its starting state
+    connectPicker.classList.add('hidden');
+    btnConnectAudio.classList.remove('hidden');
+    btnLaunch.classList.add('hidden');
+    audioDeviceSel.innerHTML = '';
 
     stopAutoHide();
     hideDebug();

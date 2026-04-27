@@ -25,16 +25,16 @@
         <p class="hero-sub">Web based, easy to use, audio reactive visualiser.</p>
       </div>
 
-      <details class="warn warn-collapsed">
-        <summary>
+      <div class="warn">
+        <div class="warn-head">
           <span class="warn-tag">Photosensitivity</span>
           <span class="warn-sub">epileptic seizure trigger</span>
-        </summary>
+        </div>
         <p>
           <strong>This app contains rapidly flashing visuals and fast colour changes.</strong>
           Do not use if you suffer from photosensitive epilepsy or a related condition.
         </p>
-      </details>
+      </div>
 
       <p class="lede">
         Pick how you want to feed audio to the visualiser.
@@ -42,22 +42,39 @@
 
       <div class="connect-options">
         <div class="connect-row">
-          <button class="big-btn" id="btnConnectAudio">
-            <span class="big-btn-title">Connect audio</span>
-            <span class="big-btn-sub">microphone, line-in, system audio</span>
-          </button>
+          <div class="big-card" id="connectCard">
+            <div class="big-icon">&#127908;</div>
+            <div class="big-body">
+              <div class="big-title">Connect audio</div>
+              <div class="big-sub">microphone, line-in, system audio</div>
+              <div class="big-picker hidden" id="connectPicker">
+                <label for="audioDevice">input:</label>
+                <select id="audioDevice"></select>
+              </div>
+            </div>
+            <div class="big-side">
+              <button class="btn2" id="btnConnectAudio">Allow</button>
+              <button class="btn2 btn2-launch hidden" id="btnLaunch">Launch &rarr;</button>
+            </div>
+          </div>
           <button class="help-btn" id="btnHelp" type="button" aria-label="Help" aria-expanded="false">?</button>
         </div>
 
-        <button class="big-btn" id="btnTabShare">
-          <span class="big-btn-title">Share a browser tab</span>
-          <span class="big-btn-sub">grab audio from YouTube, Spotify Web, SoundCloud (Chromium only)</span>
-        </button>
+        <div class="big-card" id="tabCard">
+          <div class="big-icon">&#9783;</div>
+          <div class="big-body">
+            <div class="big-title">Share a browser tab</div>
+            <div class="big-sub">grab audio from YouTube, Spotify Web, SoundCloud (Chromium only)</div>
+          </div>
+          <div class="big-side">
+            <button class="btn2" id="btnTabShare">Share</button>
+          </div>
+        </div>
       </div>
 
       <aside class="help-panel hidden" id="helpPanel">
         <h3>How to pick an audio source</h3>
-        <p><strong>Connect audio</strong> opens your browser's audio device dialog. Pick any input that shows up:</p>
+        <p><strong>Connect audio</strong> grants browser permission and lists every input device. Common ones:</p>
         <ul>
           <li><strong>Microphone</strong> — easiest, just for testing</li>
           <li><strong>Monitor of …</strong> (Linux) — captures everything playing on the system. Best quality.</li>
@@ -65,7 +82,6 @@
           <li><strong>Line-in / USB audio interface</strong> — VJ setup with a mixer, turntable through a phono pre-amp</li>
         </ul>
         <p><strong>Share a browser tab</strong> taps audio straight from a Chromium tab (YouTube, Spotify Web). Cleanest signal, but only works in Chrome / Brave / Edge.</p>
-        <p class="help-tip">If you do not see the source you want, grant microphone permission once. Some browsers hide virtual devices until permission is given.</p>
       </aside>
 
       <p id="landingError" class="error hidden"></p>

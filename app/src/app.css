@@ -1043,56 +1043,39 @@ input[type="range"]::-moz-range-thumb {
   margin-bottom: 12px;
 }
 
-/* photosens warning, collapsible via <details>. Closed by default so it
-   does not push the connect buttons below the fold. */
+/* photosens warning */
 .warn {
   border: 1px solid var(--amber);
-  padding: 0;
+  padding: 16px 18px;
   background: rgba(255, 184, 77, 0.04);
   margin: 20px 0 28px;
   font-size: 0.92rem;
   line-height: 1.55;
   color: var(--fg-dim);
 }
-.warn summary {
-  list-style: none;
-  cursor: pointer;
-  padding: 12px 18px;
+.warn-head {
   display: flex;
   align-items: baseline;
   gap: 10px;
+  margin-bottom: 8px;
   font-family: var(--font-mono);
   font-size: 0.75rem;
   letter-spacing: 0.12em;
 }
-.warn summary::-webkit-details-marker { display: none; }
-.warn summary::before {
-  content: "+";
-  color: var(--amber);
-  font-weight: 700;
-  margin-right: 6px;
-  display: inline-block;
-  width: 0.7em;
-  transition: transform 0.15s;
-}
-.warn[open] summary::before { content: "−"; }
 .warn-tag {
   color: var(--amber);
   font-weight: 700;
   text-transform: uppercase;
 }
 .warn-sub { color: var(--fg-mute); }
-.warn p {
-  margin: 0;
-  padding: 0 18px 14px;
-}
+.warn p { margin: 0; }
 .warn strong { color: var(--fg); }
 
-/* connect options: two big stacked buttons, with help next to the first */
+/* two big audio source cards stacked. ? button sits next to first card. */
 .connect-options {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   margin: 8px 0 24px;
 }
 .connect-row {
@@ -1100,42 +1083,81 @@ input[type="range"]::-moz-range-thumb {
   align-items: stretch;
   gap: 10px;
 }
-.connect-row .big-btn { flex: 1; }
+.connect-row .big-card { flex: 1; }
 
-.big-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 4px;
-  padding: 22px 26px;
+.big-card {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  gap: 16px;
+  padding: 16px 18px;
   background: var(--bg-panel);
   border: 1px solid var(--border-hi);
-  color: var(--fg);
-  cursor: pointer;
-  text-align: left;
-  font-family: inherit;
-  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+  align-items: center;
+  transition: border-color 0.15s, background 0.15s;
 }
-.big-btn:hover {
-  border-color: var(--accent);
-  background: rgba(255, 46, 136, 0.06);
+.big-card:hover { border-color: var(--border-em); }
+
+.big-icon {
+  font-size: 1.5rem;
+  color: var(--fg-dim);
 }
-.big-btn:active { transform: translateY(1px); }
-.big-btn-title {
-  font-size: 1.15rem;
+.big-body { min-width: 0; }
+.big-title {
+  font-size: 1.05rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
   color: var(--fg);
+  margin-bottom: 2px;
 }
-.big-btn-sub {
+.big-sub {
   font-family: var(--font-mono);
   font-size: 0.78rem;
   color: var(--fg-dim);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 
-/* help button, square, sits next to Connect Audio */
+/* device picker that appears below the title once permission is granted */
+.big-picker {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--fg-mute);
+}
+.big-picker.hidden { display: none; }
+.big-picker select {
+  background: var(--bg-deep);
+  border: 1px solid var(--border-hi);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 0.78rem;
+  padding: 4px 8px;
+  border-radius: 4px;
+  outline: none;
+  cursor: pointer;
+  flex: 1;
+  max-width: 320px;
+}
+.big-picker select:hover { border-color: var(--cool); }
+
+.big-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.btn2-launch {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.btn2-launch:hover { background: var(--accent-hi); }
+.btn2.hidden { display: none; }
+
+/* help button, square, sits next to Connect Audio card */
 .help-btn {
   width: 50px;
   flex-shrink: 0;
@@ -1157,17 +1179,18 @@ input[type="range"]::-moz-range-thumb {
   background: var(--cool-dim);
 }
 
-/* help panel, slide-down below the buttons */
+/* help panel, slide-down below the buttons. Hidden by default. */
 .help-panel {
   border: 1px solid var(--border-hi);
   border-left: 3px solid var(--cool);
   background: var(--bg-panel);
   padding: 16px 20px;
-  margin: -10px 0 24px;
+  margin: -8px 0 24px;
   font-size: 0.9rem;
   line-height: 1.55;
   color: var(--fg-dim);
 }
+.help-panel.hidden { display: none; }
 .help-panel h3 {
   font-size: 0.95rem;
   margin-bottom: 8px;
@@ -1178,14 +1201,5 @@ input[type="range"]::-moz-range-thumb {
   margin: 8px 0;
   padding: 0;
 }
-.help-panel li {
-  padding: 3px 0;
-}
+.help-panel li { padding: 3px 0; }
 .help-panel strong { color: var(--fg); }
-.help-tip {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-  font-size: 0.84rem;
-  color: var(--fg-mute);
-}
