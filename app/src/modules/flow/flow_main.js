@@ -245,10 +245,10 @@ function animate() {
 
   if (audio._analyser) extractBands(audio._analyser);
 
-  // slider params z parent UI (v1.0/app.js). default 1/0.2/1 kdyby parent nic nedodal
-  const params = (window.parent && window.parent.sharedParams) || { sensitivity: 1, smoothing: 0.2, intensity: 1 };
-  // smoothing 0..1 -> alpha mezi 0.2 (rychle) a 0.02 (lene)
-  const smoothAlpha = 0.2 - params.smoothing * 0.18;
+  // slider params z parent UI (v1.0/app.js). fallback kdyby parent nic nedodal
+  const params = (window.parent && window.parent.sharedParams) || { sensitivity: 1, responsiveness: 0.25, intensity: 1 };
+  // responsiveness ide primo na alpha. higher = snappier.
+  const smoothAlpha = Math.max(0.02, Math.min(0.95, params.responsiveness));
 
   // sensitivity zesili/ztlumi bass/mid/high pred smoothingem
   const bassNorm = Math.min(f.bass/255 * params.sensitivity, 1.0);
@@ -266,9 +266,10 @@ function animate() {
   if (f.isBeat && energy > 0.12) sBeat = Math.min(sBeat + 0.3, 1.0);
   sBeat *= 0.95;
 
-  // mood EMA respektuje smoothing slider - low smoothing = nalada se meni
-  // s hudbou rychleji, high smoothing = drzi se par sekund
-  const moodSpeed = 0.005 + (1 - params.smoothing) * 0.045;
+  // mood EMA respektuje responsiveness slider - high = nalada se meni
+  // s hudbou rychleji, low = drzi se par sekund. Mood se meni tak jako
+  // tak pomalu, takze tu mam vlastni mensi rozsah 0.005..0.05.
+  const moodSpeed = 0.005 + params.responsiveness * 0.045;
   sVal += (f.valence - sVal) * moodSpeed;
   sAro += (f.arousal - sAro) * moodSpeed;
 

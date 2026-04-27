@@ -6,6 +6,7 @@ uniform float uTime;
 uniform float uAspect;
 uniform float uBeat;
 uniform float uBpm;
+uniform float uIntensity;  // velikost slunce, 0..2 (default 1.0)
 uniform float uKeyHue;  // 0-1, circle-of-fifths hue pro detekovanou tonalitu
 uniform float uMajor;   // 0 = moll (studene), 1 = dur (teple)
 varying vec2 vUv;
@@ -63,7 +64,10 @@ void main() {
   float dx     = (p.x - 0.5) * uAspect;
   float dy     = p.y - sunCY;
   float dist   = sqrt(dx * dx + dy * dy);
-  float effR   = SUN_R * (1.0 + uBeat * 0.07);
+  // sun base radius scales with intensity slider. Beat pulse je dalsich +25%
+  // navic pri uBeat=1. Tim padem intensity primo meni jak velke slunce je
+  // staticky, beat pridava pulsaci.
+  float effR   = SUN_R * uIntensity * (1.0 + uBeat * 0.25);
   float inSun  = smoothstep(effR, effR - 0.003, dist);
 
   float stripeSpeed = (uBpm / 60.0) * 1.2;

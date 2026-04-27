@@ -363,12 +363,12 @@ function loop() {
   }
 
   // audio features + EMA vyhlazeni. Sensitivity z parent UI nasobi bass/mid/high,
-  // aby tise skladby taky hnuly obrazem. Smoothing slider nastavuje EMA alpha.
+  // aby tise skladby taky hnuly obrazem. Responsiveness slider ide primo na EMA alpha.
   const features = audio.getFeatures();
-  const params = window.parent.sharedParams || { sensitivity: 1, smoothing: 0.2, intensity: 1 };
+  const params = window.parent.sharedParams || { sensitivity: 1, responsiveness: 0.25, intensity: 1 };
   const sens = params.sensitivity;
-  // smoothing 0 = skoro zadne vyhlazeni (alpha 0.5), 0.95 = hodne (alpha 0.05)
-  const alpha = 0.5 - params.smoothing * 0.45;
+  // responsiveness 0..1 primo jako alpha, jen orizle na 0.02..0.95
+  const alpha = Math.max(0.02, Math.min(0.95, params.responsiveness));
 
   smooth.bass += (Math.min(1, (features.bass / 255) * sens) - smooth.bass) * alpha;
   smooth.mid  += (Math.min(1, (features.mid  / 255) * sens) - smooth.mid)  * alpha;

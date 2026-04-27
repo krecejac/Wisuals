@@ -36,10 +36,10 @@
   const modButtons = document.querySelectorAll('.mod-btn');
 
   const sldSensitivity = document.getElementById('sldSensitivity');
-  const sldSmoothing   = document.getElementById('sldSmoothing');
+  const sldResponsiveness   = document.getElementById('sldResponsiveness');
   const sldIntensity   = document.getElementById('sldIntensity');
   const valSensitivity = document.getElementById('valSensitivity');
-  const valSmoothing   = document.getElementById('valSmoothing');
+  const valResponsiveness   = document.getElementById('valResponsiveness');
   const valIntensity   = document.getElementById('valIntensity');
 
   const hudBpm      = document.getElementById('hudBpm');
@@ -63,14 +63,17 @@
   const shaderPicker = document.getElementById('shaderPicker');
   const selPrimary   = document.getElementById('selPrimary');
   const selSecondary = document.getElementById('selSecondary');
+  const retroPicker  = document.getElementById('retroPicker');
+  const selScenery   = document.getElementById('selScenery');
 
   // shared state with the iframe modules - iframes read these via
   // window.parent.sharedAudio / sharedParams (same-origin)
   window.sharedAudio  = null;
   window.sharedParams = {
     sensitivity: parseFloat(sldSensitivity.value),
-    smoothing:   parseFloat(sldSmoothing.value),
+    responsiveness: parseFloat(sldResponsiveness.value),
     intensity:   parseFloat(sldIntensity.value),
+    scenery:     selScenery.value,   // 'auto' | 'mountains' | 'city' | 'palms'
   };
 
   const MODULE_PATHS = {
@@ -384,7 +387,13 @@
     }
     // shader picker jen pro moduly ktere expozuji videoModule API (ted jen video)
     shaderPicker.classList.toggle('hidden', name !== 'video');
+    // scenery picker jen pro retro modul
+    retroPicker.classList.toggle('hidden', name !== 'retro');
   }
+
+  selScenery.addEventListener('change', () => {
+    window.sharedParams.scenery = selScenery.value;
+  });
 
   // Iframe swallows mousemove events; the parent document never sees them, so
   // the top bar would stay hidden forever. Modules are same-origin, so we can
@@ -424,7 +433,7 @@
   }
 
   wireSlider(sldSensitivity, valSensitivity, 'sensitivity');
-  wireSlider(sldSmoothing,   valSmoothing,   'smoothing');
+  wireSlider(sldResponsiveness,   valResponsiveness,   'responsiveness');
   wireSlider(sldIntensity,   valIntensity,   'intensity');
 
   // ═══ shader picker (video modul) ══════════════════════════════════════════

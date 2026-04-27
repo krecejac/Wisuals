@@ -162,14 +162,27 @@
           <span class="slider-value" id="valSensitivity">1.00</span>
         </div>
         <div class="slider-group">
-          <label for="sldSmoothing">Smoothing</label>
-          <input type="range" id="sldSmoothing" min="0" max="0.95" step="0.05" value="0.2">
-          <span class="slider-value" id="valSmoothing">0.20</span>
+          <label for="sldResponsiveness">Responsiveness</label>
+          <input type="range" id="sldResponsiveness" min="0.02" max="0.95" step="0.01" value="0.25">
+          <span class="slider-value" id="valResponsiveness">0.25</span>
         </div>
         <div class="slider-group">
           <label for="sldIntensity">Intensity</label>
           <input type="range" id="sldIntensity" min="0.3" max="2.0" step="0.05" value="1.0">
           <span class="slider-value" id="valIntensity">1.00</span>
+        </div>
+
+        <!-- vyber sceny pro retro modul, schovava se mimo retro -->
+        <div class="shader-picker hidden" id="retroPicker">
+          <div class="slider-group">
+            <label for="selScenery">Scenery</label>
+            <select class="shader-select" id="selScenery">
+              <option value="auto">Auto cycle</option>
+              <option value="mountains">Mountains</option>
+              <option value="city">City</option>
+              <option value="palms">Palms</option>
+            </select>
+          </div>
         </div>
 
         <!-- shader sloty pro video modul, schovava se kdyz modul nema shader API -->
