@@ -19,8 +19,14 @@ vec3 hsl2rgb(float h, float s, float l) {
 const float HY    = 0.42;
 const float SUN_R = 0.18;
 
+// hash without sin(huge_number). Old GPUs (Intel HD 3000, AMD HD 6630M)
+// with mesa + Firefox give bad precision when sin gets values in the
+// 100k+ range, which split the screen along the quad diagonal because
+// each triangle interpolated uv differently. This hash stays small.
 float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
 }
 
 void main() {
