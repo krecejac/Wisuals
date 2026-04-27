@@ -348,6 +348,35 @@ a:hover { text-decoration-color: var(--cool); }
   .alt summary { flex-direction: column; align-items: flex-start; gap: 2px; }
 }
 
+/* Top bar fits on common laptop widths (1600x900, 1366x768). The default
+   layout needs ~1500px to fit comfortably with all sliders + a picker.
+   Below that we compress fonts and slider widths so nothing overflows. */
+@media (max-width: 1600px) {
+  .top-bar    { padding: 8px 10px; gap: 10px; }
+  .bar-section { gap: 8px; }
+  .mod-btn    { padding: 6px 10px; font-size: 0.78rem; }
+  .mod-sub    { display: none; }
+  .bar-middle { gap: 10px; }
+  .slider-group { gap: 6px; }
+  .slider-group label { min-width: 46px; font-size: 0.62rem; }
+  input[type="range"] { width: 72px; }
+  .slider-value { min-width: 28px; font-size: 0.7rem; }
+  .shader-picker { padding-left: 10px; gap: 8px; }
+  .shader-select { min-width: 92px; font-size: 0.7rem; padding: 4px 6px; }
+  .icon-btn { padding: 6px 10px; font-size: 0.78rem; }
+}
+
+@media (max-width: 1280px) {
+  .top-bar    { padding: 6px 8px; gap: 8px; }
+  .mod-btn    { padding: 5px 8px; font-size: 0.74rem; }
+  .bar-middle { gap: 8px; }
+  .slider-group label { min-width: 36px; font-size: 0.58rem; letter-spacing: 0.05em; }
+  input[type="range"] { width: 60px; }
+  .slider-value { min-width: 26px; font-size: 0.66rem; }
+  .shader-select { min-width: 80px; }
+  .icon-btn { padding: 5px 8px; font-size: 0.72rem; }
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    APP VIEW - iframe + top bar + debug HUD
    ═══════════════════════════════════════════════════════════════════════════ */
