@@ -361,3 +361,8 @@ if (audio) {
   audio.onBeat = () => { sBeat = 1.0; };
 }
 requestAnimationFrame(animate);
+
+// tell the parent we are done initialising so the loading overlay hides
+if (window.parent && window.parent !== window) {
+  window.parent.postMessage({ type: 'wisuals:ready' }, '*');
+}

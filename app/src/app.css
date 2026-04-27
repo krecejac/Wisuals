@@ -392,6 +392,44 @@ a:hover { text-decoration-color: var(--cool); }
   display: block;
 }
 
+/* Loading overlay shown while a module is compiling shaders / fetching
+   videos. Sits on top of the iframe (which renders a black frame
+   during init) so the user sees something is happening. */
+.module-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: #000;
+  color: var(--fg);
+  font-family: var(--font-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  transition: opacity 0.3s ease;
+}
+.module-loader.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.loader-spin {
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--accent-dim);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: loader-spin 0.9s linear infinite;
+}
+@keyframes loader-spin {
+  to { transform: rotate(360deg); }
+}
+.loader-text { color: var(--fg-dim); }
+.loader-text span { color: var(--accent); }
+
 /* ═══ top bar ══════════════════════════════════════════════════════════════ */
 .top-bar {
   position: fixed;

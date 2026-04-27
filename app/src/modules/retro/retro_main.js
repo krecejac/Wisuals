@@ -992,6 +992,11 @@ for (let i = 0; i < COLS * ROWS; i++) {
 updateGeometry(0);
 animate();
 
+// tell the parent we are done initialising so the loading overlay hides
+if (window.parent && window.parent !== window) {
+  window.parent.postMessage({ type: 'wisuals:ready' }, '*');
+}
+
 const BASE_ASPECT = 16 / 9;
 const BASE_GRID_W = 46;
 

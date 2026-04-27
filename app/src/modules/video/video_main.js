@@ -212,6 +212,11 @@ async function start() {
   statusEl.textContent = '';
   statusEl.style.display = 'none';
   loop();
+
+  // tell the parent we are done initialising so the loading overlay hides
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: 'wisuals:ready' }, '*');
+  }
 }
 
 function initThree(shaderSources) {

@@ -343,6 +343,7 @@
     // blank the iframe so the WebGL context gets released
     moduleFrame.src = 'about:blank';
     currentModule = null;
+    hideLoader();
 
     // reset both cards to their starting state
     connectPicker.classList.add('hidden');
@@ -401,9 +402,29 @@
 
   // modules
 
+  const moduleLoader = document.getElementById('moduleLoader');
+  const loaderModuleLabel = document.getElementById('loaderModule');
+  const MODULE_LABELS = { retro: 'retro', flow: 'flow', video: 'video' };
+
+  function showLoader(name) {
+    loaderModuleLabel.textContent = MODULE_LABELS[name] || 'module';
+    moduleLoader.classList.remove('hidden');
+  }
+  function hideLoader() {
+    moduleLoader.classList.add('hidden');
+  }
+
+  // Modules postMessage 'wisuals:ready' once their init is done so we can
+  // hide the loading overlay. If a module never reports ready (older code
+  // path or load failure) the load-error overlay handles it instead.
+  window.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'wisuals:ready') hideLoader();
+  });
+
   function loadModule(name) {
     if (!MODULE_PATHS[name] || name === currentModule) return;
     currentModule = name;
+    showLoader(name);
     moduleFrame.src = MODULE_PATHS[name];
     for (const btn of modButtons) {
       btn.classList.toggle('active', btn.dataset.module === name);

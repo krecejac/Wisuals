@@ -135,6 +135,14 @@
 
     <iframe id="moduleFrame" title="Visualizer module"></iframe>
 
+    <!-- Loading overlay shown over the iframe while the next module
+         compiles shaders / loads clips. Module postMessages 'wisuals:ready'
+         when init is done, then we fade this out. -->
+    <div id="moduleLoader" class="module-loader hidden">
+      <div class="loader-spin"></div>
+      <div class="loader-text">Loading <span id="loaderModule">module</span>&hellip;</div>
+    </div>
+
     <div id="topBar" class="top-bar visible">
       <div class="bar-section bar-left">
         <div class="module-buttons">
