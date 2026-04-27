@@ -53,8 +53,8 @@
               </div>
             </div>
             <div class="big-side">
+              <span class="status" id="connectStatus" data-status="idle">not set</span>
               <button class="btn2" id="btnConnectAudio">Allow</button>
-              <button class="btn2 btn2-launch hidden" id="btnLaunch">Launch &rarr;</button>
             </div>
           </div>
           <button class="help-btn" id="btnHelp" type="button" aria-label="Help" aria-expanded="false">?</button>
@@ -67,6 +67,7 @@
             <div class="big-sub">grab audio from YouTube, Spotify Web, SoundCloud (Chromium only)</div>
           </div>
           <div class="big-side">
+            <span class="status" id="tabStatus" data-status="idle">not set</span>
             <button class="btn2" id="btnTabShare">Share</button>
           </div>
         </div>
@@ -85,6 +86,11 @@
       </aside>
 
       <p id="landingError" class="error hidden"></p>
+
+      <div class="launch-bar">
+        <button class="cta cta-big" id="btnLaunch" disabled>LAUNCH &rarr;</button>
+        <span class="foot-pick" id="footPick">nothing selected</span>
+      </div>
 
     </div>
   </section>

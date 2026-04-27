@@ -23,6 +23,9 @@
   const btnTabShare      = document.getElementById('btnTabShare');
   const btnConnectAudio  = document.getElementById('btnConnectAudio');
   const btnLaunch        = document.getElementById('btnLaunch');
+  const footPick         = document.getElementById('footPick');
+  const connectStatus    = document.getElementById('connectStatus');
+  const tabStatus        = document.getElementById('tabStatus');
   const audioDeviceSel   = document.getElementById('audioDevice');
   const connectPicker    = document.getElementById('connectPicker');
   const btnHelp          = document.getElementById('btnHelp');
@@ -111,10 +114,34 @@
     landingError.textContent = '';
   }
 
+  // Pre-prepared audio stream + which source put it there. Both connect
+  // audio and tab share write to this; LAUNCH picks it up.
+  let preparedStream = null;
+  let preparedSource = null;
+
+  function markReady(source, label) {
+    preparedSource = source;
+    footPick.textContent = label;
+    btnLaunch.disabled = false;
+    if (source === 'connect') {
+      connectStatus.textContent = 'OK';
+      connectStatus.classList.add('status-ok');
+      tabStatus.textContent = 'not set';
+      tabStatus.classList.remove('status-ok');
+    } else {
+      tabStatus.textContent = 'OK';
+      tabStatus.classList.add('status-ok');
+      connectStatus.textContent = 'not set';
+      connectStatus.classList.remove('status-ok');
+    }
+  }
+
   // Tab share. Primary path on Chromium, user picks a tab + audio.
-  // After a successful grant we go straight into the visualiser.
   async function handleTabShare() {
     hideError();
+    if (preparedStream) preparedStream.getTracks().forEach(t => t.stop());
+    if (tabBoostCtx) { tabBoostCtx.close().catch(() => {}); tabBoostCtx = null; }
+
     let displayStream;
     try {
       displayStream = await navigator.mediaDevices.getDisplayMedia({
@@ -139,7 +166,8 @@
     const audioOnlyStream = new MediaStream(audioTracks);
 
     // tab-capture mixer flattens transients, boost it before analysis
-    await startAudio(boostTabStream(audioOnlyStream));
+    preparedStream = boostTabStream(audioOnlyStream);
+    markReady('tab', 'shared browser tab');
   }
 
   // Tab-share only. Gain raises the level, highshelf pulls up the high
@@ -168,10 +196,8 @@
   // 1. ask for mic permission, then enumerate devices and show our own
   //    dropdown. Browsers do not expose device labels until permission
   //    is granted, so we probe first.
-  // 2. user picks a device from the dropdown, then clicks Launch to enter
-  //    the visualiser. Picking the device pre-opens the stream so Launch
-  //    is instant.
-  let preparedStream = null;
+  // 2. picking a device from the dropdown pre-opens the stream so the
+  //    LAUNCH button below the cards can fire it instantly.
   async function handleConnectAudio() {
     hideError();
     try {
@@ -191,15 +217,17 @@
     ).join('');
 
     connectPicker.classList.remove('hidden');
-    btnConnectAudio.classList.add('hidden');
-    btnLaunch.classList.remove('hidden');
+    btnConnectAudio.disabled = true;
+    btnConnectAudio.textContent = 'granted';
 
     await openDeviceStream();
   }
 
   async function openDeviceStream() {
     try {
-      if (preparedStream) preparedStream.getTracks().forEach(track => track.stop());
+      if (preparedStream && preparedSource === 'connect') {
+        preparedStream.getTracks().forEach(track => track.stop());
+      }
       preparedStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           deviceId: { exact: audioDeviceSel.value },
@@ -209,6 +237,8 @@
         },
         video: false,
       });
+      const label = audioDeviceSel.options[audioDeviceSel.selectedIndex].textContent;
+      markReady('connect', label);
     } catch (err) {
       preparedStream = null;
       showError('Could not open the selected input.');
@@ -314,11 +344,18 @@
     moduleFrame.src = 'about:blank';
     currentModule = null;
 
-    // reset connect-audio card to its starting state
+    // reset both cards to their starting state
     connectPicker.classList.add('hidden');
-    btnConnectAudio.classList.remove('hidden');
-    btnLaunch.classList.add('hidden');
+    btnConnectAudio.disabled = false;
+    btnConnectAudio.textContent = 'Allow';
     audioDeviceSel.innerHTML = '';
+    connectStatus.textContent = 'not set';
+    connectStatus.classList.remove('status-ok');
+    tabStatus.textContent = 'not set';
+    tabStatus.classList.remove('status-ok');
+    footPick.textContent = 'nothing selected';
+    btnLaunch.disabled = true;
+    preparedSource = null;
 
     stopAutoHide();
     hideDebug();

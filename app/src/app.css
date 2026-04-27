@@ -1147,15 +1147,51 @@ input[type="range"]::-moz-range-thumb {
   align-items: flex-end;
   gap: 8px;
 }
-.btn2-launch {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-}
-.btn2-launch:hover { background: var(--accent-hi); }
 .btn2.hidden { display: none; }
+.btn2:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* small status text per card (not set / OK) */
+.status {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--fg-mute);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.status-ok { color: var(--cool); }
+
+/* LAUNCH bar at the bottom: big button + the "now picked: X" line below */
+.launch-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 28px 0 24px;
+}
+.foot-pick {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--fg-dim);
+  letter-spacing: 0.08em;
+}
+.cta-big {
+  font-size: 1.1rem;
+  padding: 14px 48px;
+  letter-spacing: 0.2em;
+  font-weight: 700;
+  box-shadow: 0 0 24px rgba(255, 46, 136, 0.35);
+}
+.cta-big:not(:disabled):hover {
+  box-shadow: 0 0 32px rgba(255, 46, 136, 0.6);
+}
+.cta-big:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  box-shadow: none;
+}
 
 /* help button, square, sits next to Connect Audio card */
 .help-btn {
