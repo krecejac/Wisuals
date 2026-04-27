@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <title>Video Reactive — v0.9</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { background: #000; overflow: hidden; width: 100%; height: 100%; }
+    canvas { display: block; }
+
+    #status {
+      position: fixed; bottom: 10px; left: 10px; z-index: 20;
+      color: #888; font-family: monospace; font-size: 0.8rem;
+    }
+
+    #overlay {
+      position: fixed; inset: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, 0.85);
+      color: #eee; font-family: system-ui, sans-serif;
+      cursor: pointer; transition: opacity 0.5s ease;
+    }
+    #overlay.hidden { opacity: 0; pointer-events: none; }
+    #overlay h1 { letter-spacing: 0.3em; font-weight: 300; font-size: 1.4rem; }
+
+    /* debug HUD - toggle klavesou D. Styl jsem vzal z v0.8 (flowfield.html) aby
+       mi to sedelo s ostatnimi moduly. Zatim zobrazuju jen to co v modulu 3
+       fakt pouzivam: BPM+beat, bass/mid/high, aktualni klip/shader a event
+       counters (invert/zoom/tear/shock) aby bylo videt kdy co strili. */
+    #debug {
+      display: none;
+      position: fixed; top: 12px; left: 12px;
+      width: 230px;
+      background: rgba(0,0,0,0.72);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      color: #ccc;
+      z-index: 40;
+      pointer-events: none;
+      line-height: 1.6;
+    }
+    #debug.visible { display: block; }
+    #debug .label { color: #666; }
+    #debug .val   { color: #c060ff; font-weight: bold; }
+
+    #debug .beat-dot {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #333;
+      margin-left: 4px;
+      vertical-align: middle;
+      transition: background 0.04s;
+    }
+    #debug .beat-dot.on { background: #c060ff; box-shadow: 0 0 6px #c060ff; }
+
+    .bar-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+    .bar-track {
+      flex: 1; height: 5px;
+      background: #1a1a1a; border-radius: 2px; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; width: 0%;
+      border-radius: 2px;
+      transition: width 0.05s;
+    }
+    .bar-fill.bass { background: #c060ff; }
+    .bar-fill.mid  { background: #00ccff; }
+    .bar-fill.high { background: #ff40a0; }
+
+    #debug .sep { margin-top: 8px; padding-top: 6px; border-top: 1px solid #222; }
+    #debug .clip-name { color: #eee; }
+    #debug .shader-name { color: #ffc070; }
+    /* zoom event dot - rozsviti se kdyz je zoomPunch > 0.5 */
+    #debug .event-row { display: flex; gap: 8px; margin-top: 4px; font-size: 10px; }
+    #debug .event-row .ev {
+      display: flex; align-items: center; gap: 3px;
+      color: #555;
+    }
+    #debug .event-row .ev .edot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #1a1a1a;
+    }
+    #debug .event-row .ev.on  { color: #eee; }
+    #debug .event-row .ev.zoom.on .edot { background: #00ccff; box-shadow: 0 0 4px #00ccff; }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+
+<div id="status">not started</div>
+<div id="overlay"><h1>KLIKNI PRO START</h1></div>
+
+<!-- Debug HUD - defaultne skrytý, toggluje klávesa D -->
+<div id="debug">
+  <div><span class="label">BPM </span><span class="val" id="dbg-bpm">--</span>
+       <span class="beat-dot" id="dbg-beat"></span></div>
+  <div><span class="label">FPS </span><span class="val" id="dbg-fps" style="color:#0f0">--</span></div>
+  <div style="margin-top:6px">
+    <div class="bar-row"><span class="label" style="width:30px">BASS</span>
+      <div class="bar-track"><div class="bar-fill bass" id="dbg-bass"></div></div></div>
+    <div class="bar-row"><span class="label" style="width:30px">MID </span>
+      <div class="bar-track"><div class="bar-fill mid"  id="dbg-mid"></div></div></div>
+    <div class="bar-row"><span class="label" style="width:30px">HIGH</span>
+      <div class="bar-track"><div class="bar-fill high" id="dbg-high"></div></div></div>
+  </div>
+  <div class="sep">
+    <div><span class="label">CLIP    </span><span class="clip-name" id="dbg-clip">--</span></div>
+    <div><span class="label">PRIMARY </span><span class="shader-name" id="dbg-primary">--</span></div>
+    <div><span class="label">SECOND. </span><span class="shader-name" id="dbg-secondary">--</span></div>
+    <div><span class="label">OVERLAY </span><span class="val" id="dbg-overlay">ON</span></div>
+  </div>
+  <div class="sep">
+    <div class="label" style="font-size:10px">EVENTS</div>
+    <div class="event-row">
+      <div class="ev zoom" id="dbg-ev-zoom"><span class="edot"></span>zoom</div>
+    </div>
+  </div>
+  <div style="margin-top:6px;color:#444;font-size:10px">
+    D = debug | S = primary | A = secondary<br>
+    H = hold | G = overlay<br>
+    1-9 / 0 = klip | shipky = prev/next
+  </div>
+</div>
+
+<!-- audio moduly jsou classic skripty, zapisou si tridy do window/globalThis -->
+<script src="bpm.js"></script>
+<script src="hpcp_chroma.js"></script>
+<script src="key_hpcp.js"></script>
+<script src="mood.js"></script>
+<script src="beat.js"></script>
+<script src="chord.js"></script>
+<script src="AudioAnalyzer.js"></script>
+
+<script type="module" src="video_reactive_main.js"></script>
+</body>
+</html>

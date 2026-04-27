@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flow Field v0.8</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; overflow: hidden; }
+    canvas[data-engine] { display: block; position: fixed; inset: 0; z-index: 1; }
+
+    /* ── Start overlay ── */
+    #overlay {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: radial-gradient(ellipse at center, #0a0015 0%, #000 80%);
+      z-index: 100;
+      cursor: pointer;
+      transition: opacity 0.8s ease;
+    }
+    #overlay.hidden { opacity: 0; pointer-events: none; }
+    #overlay h1 {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 2.4rem;
+      font-weight: 200;
+      letter-spacing: 0.6em;
+      color: #c060ff;
+      text-shadow: 0 0 40px #8020c0, 0 0 80px #4010a0;
+      margin-bottom: 1.5rem;
+    }
+    #overlay p {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 0.9rem;
+      letter-spacing: 0.3em;
+      color: #6040a0;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 1; }
+    }
+
+    /* ── Debug overlay ── */
+    #debug {
+      display: none;
+      position: absolute; top: 12px; left: 12px;
+      width: 210px;
+      background: rgba(0,0,0,0.72);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      color: #ccc;
+      z-index: 20;
+      pointer-events: none;
+      line-height: 1.7;
+    }
+    #debug.visible { display: block; }
+    #debug .label  { color: #666; }
+    #debug .val    { color: #c060ff; font-weight: bold; }
+
+    #debug .beat-dot {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #333;
+      margin-left: 4px;
+      vertical-align: middle;
+      transition: background 0.04s;
+    }
+    #debug .beat-dot.on { background: #c060ff; box-shadow: 0 0 6px #c060ff; }
+
+    .bar-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+    .bar-track {
+      flex: 1; height: 5px;
+      background: #1a1a1a; border-radius: 2px; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; width: 0%;
+      border-radius: 2px;
+      transition: width 0.05s;
+    }
+    .bar-fill.bass { background: #c060ff; }
+    .bar-fill.mid  { background: #00ccff; }
+    .bar-fill.high { background: #ff40a0; }
+
+    /* ── Mood HUD ── */
+    #debug .mood-sep { margin-top: 8px; padding-top: 6px; border-top: 1px solid #222; }
+    #debug .chord-big {
+      display: inline-block; font-size: 16px; font-weight: bold;
+      color: #ffd700; min-width: 36px;
+    }
+    #debug .chord-big.dim { color: #555; }
+    #debug .quad-label {
+      font-weight: bold; font-size: 10px;
+      text-transform: uppercase; letter-spacing: 0.08em;
+    }
+    #debug .russell {
+      position: relative; width: 90px; height: 90px;
+      border: 1px solid #222;
+      margin-top: 4px;
+      background: #0a0a0a;
+    }
+    #debug .russell canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+    }
+    #debug .russell .ah, #debug .russell .av { position: absolute; background: #2a2a2a; z-index: 1; }
+    #debug .russell .ah { left: 0; right: 0; top: 50%; height: 1px; }
+    #debug .russell .av { top: 0; bottom: 0; left: 50%; width: 1px; }
+    #debug .russell .dot {
+      position: absolute; width: 8px; height: 8px; border-radius: 50%;
+      left: 50%; top: 50%; transform: translate(-50%, -50%);
+      background: #ffd700; transition: left 0.3s, top 0.3s, background 0.3s;
+      box-shadow: 0 0 8px currentColor;
+    }
+    #debug .mood-row { display: flex; justify-content: space-between; font-size: 10px; }
+    #debug .mood-row .label { color: #555; }
+    #debug .mood-row .val { color: #aaa; font-family: inherit; }
+  </style>
+</head>
+<body>
+
+  <!-- Click-to-start overlay -->
+  <div id="overlay">
+    <h1>FLOW FIELD</h1>
+    <p>CLICK TO START</p>
+  </div>
+
+  <!-- Debug HUD -->
+  <div id="debug">
+    <div><span class="label">BPM  </span><span class="val" id="dbg-bpm">--</span>
+         <span class="beat-dot" id="dbg-beat"></span></div>
+    <div><span class="label">KEY  </span><span class="val" id="dbg-key">--</span></div>
+    <div><span class="label">CENT </span><span class="val" id="dbg-cent">-- Hz</span></div>
+    <div style="margin-top:6px">
+      <div class="bar-row"><span class="label" style="width:30px">BASS</span>
+        <div class="bar-track"><div class="bar-fill bass" id="dbg-bass"></div></div></div>
+      <div class="bar-row"><span class="label" style="width:30px">MID </span>
+        <div class="bar-track"><div class="bar-fill mid"  id="dbg-mid"></div></div></div>
+      <div class="bar-row"><span class="label" style="width:30px">HIGH</span>
+        <div class="bar-track"><div class="bar-fill high" id="dbg-high"></div></div></div>
+    </div>
+    <!-- Mood / Russell 2D -->
+    <div class="mood-sep">
+      <div><span class="label">CHORD </span><span class="chord-big dim" id="dbg-chord">--</span></div>
+      <div><span class="label">MOOD  </span><span class="quad-label" id="dbg-quad" style="color:#555">--</span></div>
+      <div class="russell">
+        <canvas id="dbg-russell-canvas" width="90" height="90"></canvas>
+        <div class="ah"></div><div class="av"></div>
+        <div class="dot" id="dbg-dot"></div>
+      </div>
+      <div class="mood-row"><span class="label">val</span><span class="val" id="dbg-val">--</span>
+                            <span class="label">aro</span><span class="val" id="dbg-aro">--</span></div>
+      <div class="mood-row"><span class="label">maj%</span><span class="val" id="dbg-majr">--</span>
+                            <span class="label">dyn</span><span class="val" id="dbg-dyn">--</span></div>
+    </div>
+    <div style="margin-top:6px"><span class="label">FPS  </span><span class="val" id="dbg-fps" style="color:#0f0">--</span></div>
+    <div style="margin-top:4px;color:#444;font-size:10px">D = debug | M = mode</div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <!-- Audio analysis (same pipeline as nebula) -->
+  <script src="bpm.js"></script>
+  <script src="hpcp_chroma.js"></script>
+  <script src="key_hpcp.js"></script>
+  <script src="chord.js"></script>
+  <script src="beat.js"></script>
+  <script src="mood.js"></script>
+  <script src="AudioAnalyzer.js"></script>
+
+  <!-- GPGPU particle system (Three.js) -->
+  <script type="module" src="flowfield_main.js"></script>
+</body>
+</html>
