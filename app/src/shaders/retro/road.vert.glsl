@@ -1,4 +1,4 @@
-// Silnice lezi naplocho, standardni MVP transformace.
+// Road lies flat, standard MVP transform.
 varying vec2 vUv;
 void main() {
   vUv = uv;

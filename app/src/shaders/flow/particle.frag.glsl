@@ -1,5 +1,5 @@
-// Kazda castice je kruhovy bod - gl_PointCoord je mi UV uvnitr bodu.
-// Glow padne exponencialne od stredu, fade in/out podle zivotnosti.
+// Each particle is a circular point, gl_PointCoord gives me UV inside the point.
+// Glow falls off exponentially from the centre, fade in/out by lifetime.
 uniform vec3 uColor;
 uniform vec3 uColor2;
 varying float vLife;
@@ -13,11 +13,11 @@ void main(){
 
   float glow=exp(-d*d*10.0);
 
-  // mix dvou barev podle vysky a rychlosti - vypada to jako plynuci gradient
+  // mix two colours by height and speed, looks like a flowing gradient
   vec3 col=mix(uColor, uColor2, vHeight*0.7+vSpeed*0.3);
   col*=(0.4+0.6*vDepth);
 
-  // zivotnost - rychlo fade in, pomalu fade out
+  // lifetime: fast fade in, slow fade out
   float lifeFade=smoothstep(0.0,0.15,vLife)*smoothstep(1.0,0.6,vLife);
 
   float intensity=glow*lifeFade*(0.10+0.08*vDepth);

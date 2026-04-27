@@ -1,9 +1,10 @@
-// Fragment shader - Bulge / pinch warp
-// Lokalni deformace kolem stredu - obraz se bud "vyboulí" (lupa efekt) nebo
-// se do stredu vtáhne (pinch). Na rozdil od barrelu je tohle silne jen blizko
-// stredu a dal uz skoro nic - vypada to jako by pod obrazem byla gumova plocha
-// do ktere nekdo tlaci prstem.
-// Bass ridi silu, beat by prepnul znamenko ale necham to na bulge pro jednoduchost.
+// Fragment shader: Bulge / pinch warp.
+// Local deformation around the centre. The image either bulges out (lens
+// effect) or gets sucked in (pinch). Unlike barrel this is only strong
+// close to the centre and almost nothing further out, looks like there
+// is a rubber sheet under the image and someone is pressing it with
+// a finger. Bass drives the strength. A beat could flip the sign but we
+// keep it on bulge for simplicity.
 precision highp float;
 
 uniform vec3      iResolution;
@@ -30,22 +31,23 @@ void main() {
     centered.x *= screenAspect / videoAspect;
   }
 
-  // radius kde bulge funguje - mimo tenhle kruh je obraz bez zmeny.
-  // Bas drzi default 0.35, silny bas ho zvetsi az na 0.55
+  // radius where the bulge applies. Outside this circle the image is unchanged.
+  // Bass keeps the default at 0.35, strong bass grows it up to 0.55.
   float bulgeRadius = 0.35 + uBass * 0.2;
   float radius = length(centered);
 
-  // sila deformace - kladny = bulge (obraz se vyboulí ven), zaporny = pinch.
-  // basem naladene na silne bulge pri kopech
+  // deformation strength. positive = bulge (image pushes out),
+  // negative = pinch. Tuned so a kick gives a strong bulge.
   float strength = 0.4 + uBass * 0.6;
 
-  // falloff - blizko stredu = plny efekt, mimo bulgeRadius = 0.
-  // smoothstep da plynuly prechod aby nebyl videt okraj
+  // falloff: full effect near the centre, 0 outside bulgeRadius.
+  // smoothstep gives a smooth transition so the edge is not visible.
   float falloff = 1.0 - smoothstep(0.0, bulgeRadius, radius);
 
-  // posun bodu smerem ven od stredu (nebo dovnitr pri negativni strength).
-  // normalized direction * sila * falloff = posun, odecteme ho od UV aby
-  // jsme sampleovali bliz ke stredu -> obraz se vyboulí VEN (lupa effect)
+  // shift each point outward from the centre (or inward when strength is
+  // negative). normalized direction * strength * falloff = shift, we
+  // subtract it from UV so we sample closer to the centre -> image
+  // bulges OUTWARD (lens effect).
   vec2 direction = centered / max(radius, 0.0001);
   vec2 distortedCentered = centered - direction * strength * falloff * radius;
 

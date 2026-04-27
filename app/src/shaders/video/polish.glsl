@@ -1,8 +1,8 @@
-// Fragment shader - Polish layer
-// Last pass before screen. Applies VJ "feel" across any composited clip
-// plus beat-driven events from JS state machine:
+// Fragment shader: Polish layer.
+// Last pass before screen. Applies a VJ "feel" across any composited clip
+// plus beat-driven events from the JS state machine:
 //   - zoom pulse (image breathes with bass)
-//   - chromatic aberration (permanent subtle + beatflash)
+//   - chromatic aberration (subtle baseline + beat flash)
 //   - saturation + vignette scaled by intensity slider (static look)
 //   - slow brightness breathing (tied to uClipTime)
 //   - beat flash (quick brightness pulse every beat)
@@ -12,12 +12,13 @@ precision highp float;
 
 uniform vec3      iResolution;
 uniform sampler2D iChannel0;
-uniform float     uBeatFlash;    // 0..1, na kazdy detekovany beat, decay 0.88
+uniform float     uBeatFlash;    // 0..1, fired on every detected beat, decay 0.88
 uniform float     uZoomPunch;    // 0..1, tempo-synced zoom kick, decay 0.7
 uniform float     uBass;
 uniform float     uClipTime;
-// staticky razitko od user slideru: 0.3 = washed out, 1.0 = default,
-// 2.0 = zive a kontrastni. Meni saturaci a hloubku vignette i bez audia.
+// Static "stamp" from the user slider: 0.3 = washed out, 1.0 = default,
+// 2.0 = vivid and high contrast. Changes saturation and vignette depth
+// even without audio.
 uniform float     uIntensity;
 
 out vec4 outColor;
@@ -30,12 +31,12 @@ float hash(vec2 p) {
 void main() {
   vec2 uv = gl_FragCoord.xy / iResolution.xy;
 
-  // zoom pulse + punch event. punch je pravidelny kick podle BPM,
-  // regular pulse je kontinualni s basem
+  // Zoom pulse + punch event. Punch is a steady kick on the BPM,
+  // the regular pulse is continuous with bass.
   float zoom = 1.0 + uBass * 0.04 + uZoomPunch * 0.15;
   vec2 zoomedUv = (uv - 0.5) / zoom + 0.5;
 
-  // chromatic aberration - baseline + beatflash spike
+  // chromatic aberration: baseline + beat flash spike
   vec2 radial = uv - 0.5;
   float aberration = 0.002 + uBeatFlash * 0.004;
   vec2 offset = radial * aberration;
@@ -45,12 +46,12 @@ void main() {
   float b = texture(iChannel0, zoomedUv - offset).b;
   vec3 color = vec3(r, g, b);
 
-  // saturace - intensity 1.0 nic nedela, 0.3 stahne barvu k sede,
-  // 2.0 prepali sytost. Pocita se pres luma misto plne HSV at je to levne.
+  // Saturation: intensity 1.0 does nothing, 0.3 pulls colour toward grey,
+  // 2.0 over-saturates. Computed via luma instead of full HSV to stay cheap.
   float luma = dot(color, vec3(0.299, 0.587, 0.114));
   color = mix(vec3(luma), color, uIntensity);
 
-  // vignette - hloubka roste s intensity, takze vyssi slider = punciver okraje
+  // Vignette: depth grows with intensity, so a higher slider = punchier edges.
   float dist = length(uv - 0.5);
   color *= 1.0 - dist * (0.35 + uIntensity * 0.25);
 
@@ -58,8 +59,8 @@ void main() {
   float breathing = sin(uClipTime * 0.5) * 0.03;
   color *= 1.0 + breathing;
 
-  // beat flash - mirny brightness pulse na beat. Drzim to nizko (0.08)
-  // aby to neblikalo na oci
+  // Beat flash: mild brightness pulse on the beat. Kept low (0.08) so it
+  // does not flicker into your eyes.
   color *= 1.0 + uBeatFlash * 0.08;
 
   // film grain

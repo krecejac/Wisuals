@@ -1,12 +1,12 @@
-// Fragment shader - Composite / transition
-// Pouziva se na dve veci:
-//   1. prechod mezi klipy (uMix 0..1) - vzhled ridi uTransitionType
+// Fragment shader: Composite / transition.
+// Used for two things:
+//   1. transition between clips (uMix 0..1), look picked by uTransitionType
 //   2. snapshot targetC -> targetHistory (uMix=0, passthrough)
 //
-// Typy prechodu (ridi JS randomne pri kazdem switchi):
-//   0 = crossfade (plynuly fade A -> B, klasika)
-//   1 = glitch (horizontalni pasy + RGB split, VHS tracking error feel)
-//   2 = luma wipe (tmave oblasti prechazi driv, svetle drzi dele)
+// Transition types (JS rolls one randomly per switch):
+//   0 = crossfade (smooth fade A -> B, classic)
+//   1 = glitch (horizontal bands + RGB split, VHS tracking error feel)
+//   2 = luma wipe (dark areas cross over first, bright areas hold longer)
 precision highp float;
 
 uniform vec3      iResolution;
@@ -24,32 +24,34 @@ float hash(vec2 p) {
 void main() {
   vec2 uv = gl_FragCoord.xy / iResolution.xy;
 
-  // passthrough pro snapshot targetC -> targetHistory (volane s uMix=0)
+  // passthrough for snapshot targetC -> targetHistory (called with uMix=0)
   if (uMix <= 0.0) {
     outColor = texture(iChannel0, uv);
     return;
   }
 
-  // type 0: crossfade - linearni alpha mix
+  // type 0: crossfade, linear alpha mix
   if (uTransitionType == 0) {
     outColor = mix(texture(iChannel0, uv), texture(iChannel1, uv), uMix);
     return;
   }
 
-  // type 2: luma wipe - threshold roste s uMix, pixely pod threshold jdou B.
-  // Tmave oblasti prechazi drive, svetle drzi dele. Vypada organicky.
+  // type 2: luma wipe. Threshold grows with uMix, pixels under threshold
+  // go to B. Dark areas cross over first, bright areas hold longer.
+  // Looks organic.
   if (uTransitionType == 2) {
     vec4 colorA = texture(iChannel0, uv);
     vec4 colorB = texture(iChannel1, uv);
     float lumA = dot(colorA.rgb, vec3(0.299, 0.587, 0.114));
-    float threshold = uMix * 1.5 - 0.25;  // -0.25 az 1.25, at pokryje full range
+    float threshold = uMix * 1.5 - 0.25;  // -0.25 .. 1.25 to cover full luma range
     float wipe = smoothstep(threshold - 0.1, threshold + 0.1, lumA);
     outColor = mix(colorB, colorA, wipe);
     return;
   }
 
-  // type 1 (fallback): glitch - horizontalni pasy, kazdy pas nezavisle
-  // volba A vs B + x posun. Peak intenzity ve stredu prechodu.
+  // type 1 (fallback): glitch. Horizontal bands, each band independently
+  // picks A vs B + an x shift. Intensity peaks in the middle of the
+  // transition.
   float glitch = sin(uMix * 3.14159);
 
   float bandCount = 25.0;

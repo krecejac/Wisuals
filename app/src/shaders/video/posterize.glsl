@@ -1,7 +1,8 @@
-// Fragment shader - Posterize
-// Kvantizuje barvy na N diskretnich urovni per kanal = plakatovy / komiksovy look.
-// Vic basu = min urovni = vyraznejsi style (3 urovne pri bouracce vs 12 pri tichu).
-// Funguje na RGB kazdy zvlast, takze prechody barev skacou po schodech.
+// Fragment shader: Posterize.
+// Quantises colours to N discrete levels per channel = poster / comic look.
+// More bass = fewer levels = more graphic style (3 levels in a banger vs
+// 12 in silence). Works on RGB independently, so colour gradients step
+// instead of blending.
 precision highp float;
 
 uniform vec3      iResolution;
@@ -31,14 +32,14 @@ void main() {
 
   vec4 color = texture(iChannel0, videoUv);
 
-  // posterize - kvantizace na "levels" urovni per kanal.
-  // horni strop levels dycha v case - pomalu se hejbe mezi 8 a 14 takze
-  // klip zacne treba pastelove a postupne se preklopi do grafickyho
+  // Posterize: quantise to "levels" levels per channel.
+  // The upper levels cap breathes in time, slowly drifts between 8 and 14,
+  // so a clip starts pastel and gradually flips into graphic mode.
   float levelsMax = 8.0 + 6.0 * (0.5 + 0.5 * sin(uClipTime * 0.15));
-  // bass snizuje pocet urovni, mids ho dal stahnou jeste o kousek -
-  // takze nahrane vokaly / nastroje obraz dal "zploschti" do plakatu
+  // Bass lowers the level count, mids pull it down a bit further. Recorded
+  // vocals / instruments push the image even more toward the poster look.
   float levels = mix(levelsMax, 3.0, uBass) - uMid * 4.0;
-  levels = max(2.0, levels);  // pojistka aby se nedostalo na 0 / negativni
+  levels = max(2.0, levels);  // safety so we never end up at 0 or negative
   color.rgb = floor(color.rgb * levels) / levels;
 
   outColor = color;

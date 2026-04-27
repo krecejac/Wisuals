@@ -1,4 +1,4 @@
-// Fragment shader - Edge (Sobel)
+// Fragment shader: Edge (Sobel).
 // 3x3 Sobel kernel detects edges in video and draws them as bright lines
 // on a dark background. Video turns into line art / Tron-style outlines.
 // Bass lowers the threshold so loud moments reveal more lines, quiet
@@ -12,9 +12,9 @@ uniform float     uBass;
 uniform float     uMid;
 uniform float     uHigh;
 uniform float     uClipTime;
-// spektralni centroid normalizovany na 0..1 - "jasnost" zvuku. Cim vic je
-// energie ve vyssich frekvencich, tim nizsi threshold a tim vic hran se
-// odhali. Logicky - ostrej zvuk (cinely, hihat) = ostry line-art.
+// Spectral centroid normalised to 0..1, the "brightness" of the sound.
+// More energy in high frequencies = lower threshold = more edges revealed.
+// Sharp sound (cymbals, hihat) gives sharp line-art.
 uniform float     uCentroid;
 
 out vec4 outColor;
@@ -58,14 +58,14 @@ void main() {
   float gy = -topLeft - 2.0*top  - topRight + botLeft + 2.0*bot   + botRight;
   float edgeStrength = sqrt(gx*gx + gy*gy);
 
-  // threshold kde rikame "tohle uz je hrana". Bass pusti nizsi threshold
-  // (hlasitost pridava detail), centroid taky (jasnost = ostrejsi linie).
-  // Kombinace obou dava lepsi reakci nez jen jedno z nich
+  // Threshold where we say "this is an edge". Bass lowers it (loudness
+  // brings detail), centroid lowers it too (brightness = sharper lines).
+  // The combination reacts better than either alone.
   float threshold = 0.35 - uBass * 0.15 - uCentroid * 0.15;
   float line = smoothstep(threshold, threshold + 0.1, edgeStrength);
 
-  // barva hran - highs tahnou k cyanove, centroid navic posune k bile
-  // (sviticejsi obraz pri ostrych zvuku)
+  // Edge colour: highs pull toward cyan, centroid pushes toward white
+  // (brighter image on sharp sounds).
   vec3 lineColor = mix(vec3(1.0), vec3(0.4, 1.0, 1.4), uHigh);
   lineColor += vec3(uCentroid * 0.3);
 

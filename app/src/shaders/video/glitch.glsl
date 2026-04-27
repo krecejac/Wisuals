@@ -1,4 +1,4 @@
-// Fragment shader - Glitch
+// Fragment shader: Glitch.
 // Splits the screen into horizontal bands and shifts some of them
 // sideways by a pseudo-random amount. Shift updates every ~0.3s via
 // uClipTime so the glitch pattern keeps rearranging. Bass scales how
@@ -12,9 +12,9 @@ uniform float     uBass;
 uniform float     uMid;
 uniform float     uHigh;
 uniform float     uClipTime;
-// spectral flux - transient energie. Ridi intenzitu glitch posunu i RGB split.
-// Pouzivame ho krome basu, at perkusivni udery (vysoky flux) glitchuji vic
-// nez jen hlasitost basu samotna.
+// spectral flux, transient energy. Drives the glitch shift intensity and
+// the RGB split. Used alongside bass so percussive hits (high flux)
+// glitch more than just bass loudness alone would.
 uniform float     uFlux;
 
 out vec4 outColor;
@@ -54,14 +54,14 @@ void main() {
   // shift amount in UV space. sign flips so it can go either way.
   float shift = (hash1(seed + 3.7) - 0.5) * 0.2;
 
-  // bass + flux drive intensity. bass dava baseline energii, flux pridava
-  // ostre "kopnuti" na transient (kick, hihat) - bez flux se glitch hybal
-  // jenom s obalkou basu a vypadalo to liny
+  // bass + flux drive intensity. Bass gives baseline energy, flux adds
+  // a sharp kick on transients (kick, hihat). Without flux the glitch
+  // moved only with the bass envelope and looked lazy.
   shift *= gate * (uBass * 1.2 + uFlux * 1.5);
 
   videoUv.x += shift;
 
-  // RGB split - mid dava baseline, flux pridava punch pri transientu
+  // RGB split: mid gives the baseline, flux adds punch on transients.
   float split = gate * (uMid * 0.006 + uFlux * 0.012);
   float r = texture(iChannel0, videoUv + vec2(split, 0.0)).r;
   float g = texture(iChannel0, videoUv).g;

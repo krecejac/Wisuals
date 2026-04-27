@@ -1,14 +1,14 @@
-// Sky + slunce + vodorovne pruhy synthwave stylu.
-// Barvy vychazi z aktualni tonality (uKeyHue), slunce pulsuje na beat.
+// Sky + sun + horizontal bars in synthwave style.
+// Colours follow the detected key (uKeyHue), the sun pulses with the beat.
 precision highp float;
 
 uniform float uTime;
 uniform float uAspect;
 uniform float uBeat;
 uniform float uBpm;
-uniform float uIntensity;  // velikost slunce, 0..2 (default 1.0)
-uniform float uKeyHue;  // 0-1, circle-of-fifths hue pro detekovanou tonalitu
-uniform float uMajor;   // 0 = moll (studene), 1 = dur (teple)
+uniform float uIntensity;  // sun size, 0..2 (default 1.0)
+uniform float uKeyHue;     // 0..1, circle-of-fifths hue for the detected key
+uniform float uMajor;      // 0 = minor (cool), 1 = major (warm)
 varying vec2 vUv;
 
 vec3 hsl2rgb(float h, float s, float l) {
@@ -26,7 +26,7 @@ float hash(vec2 p) {
 void main() {
   vec2 p = vUv;
 
-  // zemina - tmava mlha, 3D teren se kresli nahore
+  // ground area, dark fog. The 3D terrain is drawn on top of this.
   if (p.y < HY) {
     float fFog = smoothstep(0.18, 0.0, (HY - p.y) / HY);
     vec3  colBase = mix(vec3(0.02, 0.01, 0.05), vec3(0.15, 0.02, 0.3), fFog * fFog);
@@ -44,7 +44,7 @@ void main() {
     return;
   }
 
-  // nebe - hue podle detekovane tonality
+  // sky, hue follows the detected key
   float t = (p.y - HY) / (1.0 - HY);
   float sat  = 0.75 + uMajor * 0.15;
   float lTop = 0.18 + uMajor * 0.06;
@@ -59,12 +59,12 @@ void main() {
   float star = step(0.975, h) * smoothstep(0.22, 0.05, d) * smoothstep(0.15, 0.5, t);
   sky += vec3(0.75, 0.85, 1.0) * star;
 
-  // slunce
+  // sun
   float sunCY  = HY + SUN_R;
   float dx     = (p.x - 0.5) * uAspect;
   float dy     = p.y - sunCY;
   float dist   = sqrt(dx * dx + dy * dy);
-  // intensity meni staticky polomer slunce, beat pridava +25% pulsaci
+  // intensity changes the static sun radius, beat adds +25% pulse
   float effR   = SUN_R * uIntensity * (1.0 + uBeat * 0.25);
   float inSun  = smoothstep(effR, effR - 0.003, dist);
 

@@ -1,11 +1,11 @@
 /**
- * flowfield_main.js — Three.js GPGPU audioreactive particle sphere
+ * flow_main.js. Three.js GPGPU audioreactive particle sphere.
  *
  * - GPUComputationRenderer for 262k particles (all physics on GPU)
  * - Particles constrained to a deformable sphere surface
  * - 3D curl noise flows tangentially (around the shape, not away)
  * - Audio deforms the sphere: bass = breathing, beat = pulse
- * - Mood quadrant → color (Russell circumplex bilerp)
+ * - Mood quadrant maps to colour (Russell circumplex bilerp)
  * - UnrealBloomPass post-processing
  */
 
@@ -31,9 +31,10 @@ let scene, camera, renderer, composer, bloomPass;
 let gpuCompute, velocityVariable, positionVariable;
 let velocityUniforms, positionUniforms, particleUniforms;
 
-// Modul bezi v iframe, audio pipeline je nastartovana v parentovi (v1.0/app.js).
-// Sdilime AudioAnalyzer instanci pres window.parent.sharedAudio (same-origin).
-// Kdyz nejsme v iframe (standalone debug), dame stub s nulami aby se to necralosti.
+// Module runs in an iframe. The audio pipeline is started in the parent
+// (v1.0/app.js). We share the AudioAnalyzer instance via window.parent.sharedAudio
+// (same-origin). If we are not in an iframe (standalone debug), fall back to
+// a stub of zeros so nothing crashes.
 const ZERO_FEATURES = {
   bpm: 0, isBeat: false, flux: 0,
   bass: 0, mid: 0, high: 0, centroid: 0,
@@ -95,14 +96,12 @@ function moodColor(val, aro) {
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   GLSL SHADERS - nacteme je asynchronne z ../../shaders/flow/*.glsl.
-   Diky tomu, ze flow_main.js je module, muzeme pouzit top-level await.
-   ═══════════════════════════════════════════════════════════════════════════ */
+/* GLSL SHADERS. Load asynchronously from ../../shaders/flow/*.glsl.
+   Because flow_main.js is a module we can use top-level await. */
 
 async function loadShader(path) {
   const response = await fetch(path);
-  if (!response.ok) throw new Error('nepovedlo se nacist shader: ' + path);
+  if (!response.ok) throw new Error('failed to load shader: ' + path);
   return await response.text();
 }
 
@@ -149,13 +148,13 @@ function init() {
     const v = iy / (WIDTH - 1);
 
     if (v < 0.5) {
-      // Wave plane particle — grid layout
+      // Wave plane particle, grid layout
       const wV = v * 2.0;
       posArr[k]   = (u - 0.5) * 8.0;
       posArr[k+1] = -1.2;
       posArr[k+2] = (wV - 0.5) * 8.0;
     } else {
-      // Flow particle — spawn in a shell so they start across the flow field
+      // Flow particle, spawn in a shell so they start across the flow field
       const phi = Math.random() * Math.PI * 2;
       const cosTheta = Math.random() * 2 - 1;
       const sinTheta = Math.sqrt(1 - cosTheta * cosTheta);
@@ -221,9 +220,9 @@ function init() {
   composer.addPass(new RenderPass(scene, camera));
   bloomPass = new UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
-    0.4,  // strength — subtle glow
-    0.15, // radius — tight, no blur spread
-    0.6   // threshold — only bright spots bloom
+    0.4,  // strength, subtle glow
+    0.15, // radius, tight, no blur spread
+    0.6   // threshold, only bright spots bloom
   );
   composer.addPass(bloomPass);
 
@@ -245,12 +244,12 @@ function animate() {
 
   if (audio._analyser) extractBands(audio._analyser);
 
-  // slider params z parent UI (v1.0/app.js). fallback kdyby parent nic nedodal
+  // slider params from parent UI (v1.0/app.js). Fallback if parent gave us nothing.
   const params = (window.parent && window.parent.sharedParams) || { sensitivity: 1, responsiveness: 0.25, intensity: 1 };
-  // responsiveness ide primo na alpha. higher = snappier.
+  // responsiveness goes straight to alpha. Higher = snappier.
   const smoothAlpha = Math.max(0.02, Math.min(0.95, params.responsiveness));
 
-  // sensitivity zesili/ztlumi bass/mid/high pred smoothingem
+  // sensitivity boosts/dampens bass/mid/high before smoothing
   const bassNorm = Math.min(f.bass/255 * params.sensitivity, 1.0);
   const midNorm  = Math.min(f.mid/255  * params.sensitivity, 1.0);
   const highNorm = Math.min(f.high/255 * params.sensitivity, 1.0);
@@ -266,14 +265,14 @@ function animate() {
   if (f.isBeat && energy > 0.12) sBeat = Math.min(sBeat + 0.3, 1.0);
   sBeat *= 0.95;
 
-  // mood EMA respektuje responsiveness slider - high = nalada se meni
-  // s hudbou rychleji, low = drzi se par sekund. Mood se meni tak jako
-  // tak pomalu, takze tu mam vlastni mensi rozsah 0.005..0.05.
+  // Mood EMA respects the responsiveness slider. High = mood follows the
+  // music faster, low = holds for several seconds. Mood is slow anyway so
+  // we use a smaller range here, 0.005..0.05.
   const moodSpeed = 0.005 + params.responsiveness * 0.045;
   sVal += (f.valence - sVal) * moodSpeed;
   sAro += (f.arousal - sAro) * moodSpeed;
 
-  // Time advances based on arousal — power curve so mid-arousal is slow
+  // Time advances based on arousal. Cubic curve so mid arousal is still slow.
   const aroNorm = (sAro + 1) * 0.5;
   noiseTime += 0.001 + aroNorm * aroNorm * aroNorm * 0.012;
 
@@ -288,11 +287,12 @@ function animate() {
   // Update particle render uniforms
   particleUniforms.texturePosition.value = gpuCompute.getCurrentRenderTarget(positionVariable).texture;
   particleUniforms.textureVelocity.value = gpuCompute.getCurrentRenderTarget(velocityVariable).texture;
-  // intensity zesili amplitude beat pulzu castic - drive to delal jen bloom,
-  // ted i samotne castice se rozptyluji vic kdyz mas intensitu nahore
+  // intensity boosts the beat pulse amplitude on the particles. It used to
+  // only affect bloom, now particles themselves disperse more when the
+  // intensity slider is up.
   particleUniforms.uBeat.value = (aroNorm * 0.2 + sBeat * 0.5) * params.intensity;
   particleUniforms.uViewMode.value = viewMode;
-  // Primary mood color + darker shade for depth variation (same hue)
+  // Primary mood colour + darker shade for depth variation (same hue)
   const c1 = moodColor(sVal, sAro);
   particleUniforms.uColor.value = c1;
   particleUniforms.uColor2.value = new THREE.Color(c1.r * 0.5, c1.g * 0.5, c1.b * 0.5);
@@ -312,11 +312,11 @@ function animate() {
     Math.sin(inclination) * baseDist,
     Math.cos(azimuth) * cosIncl * baseDist
   );
-  // Look slightly off-center for more cinematic feel
+  // Look slightly off-centre for more cinematic feel
   const lookY = Math.sin(camAngle * 0.06) * 0.3;
   camera.lookAt(0, lookY, 0);
 
-  // intensity skaluje bloom - pri vyssi intensity castice vic "zari"
+  // intensity scales bloom. At higher intensity particles glow more.
   bloomPass.strength = (0.4 + sAro * 0.15) * params.intensity;
 
   composer.render();
@@ -330,14 +330,15 @@ try {
   init();
 } catch (err) {
   console.error('flow module failed to start:', err);
-  // bubble to parent overlay (parent ma WebGL detection na AMD video decode bug)
+  // bubble to parent overlay (parent has WebGL detection for the AMD video decode bug)
   if (window.parent && typeof window.parent.showLoadError === 'function') {
     window.parent.showLoadError(err && err.message ? err.message : String(err));
   }
   throw err;
 }
 
-// Audio uz bezi v parentovi, takze zadne click-to-start overlay. Rovnou start.
+// Audio is already running in the parent so no click-to-start overlay here.
+// Just start.
 if (audio) {
   audio.onBeat = () => { sBeat = 1.0; };
 }

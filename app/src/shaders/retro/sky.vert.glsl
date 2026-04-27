@@ -1,5 +1,5 @@
-// Sky je fullscreen quad, takze pozice uz jsou v NDC.
-// Jen posleme UV dal do fragmentu.
+// Sky is a fullscreen quad so positions are already in NDC.
+// We just pass UV to the fragment.
 varying vec2 vUv;
 void main() {
   vUv = uv;

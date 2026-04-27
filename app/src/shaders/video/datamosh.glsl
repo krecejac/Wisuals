@@ -1,4 +1,4 @@
-// Fragment shader - Datamosh
+// Fragment shader: Datamosh.
 // Fake "compression-broken" look: we displace UVs using a low-frequency
 // noise field that slowly scrolls, so the image smears like a broken
 // video codec. Highs add fast wobble, bass makes the smear bigger.

@@ -1,8 +1,8 @@
-// Fragment shader - Halftone (comic dots)
-// Rozdeli obraz na mrizku a v kazde bunce nakresli tecku, jejiz velikost
-// odpovida jasu sampleovaneho piksel tam. Temne mista = velke tecky,
-// svetle = male. Vypada to jako tisteny komiks (Lichtenstein vibe).
-// Bass zvetsuje mrizku (temne jak na beat), highs ji zjemnuji.
+// Fragment shader: Halftone (comic dots).
+// Splits the image into a grid and draws a dot in each cell whose size
+// matches the brightness of the sampled pixel. Dark areas = big dots,
+// bright = small dots. Looks like a printed comic (Lichtenstein vibe).
+// Bass enlarges the grid (dark on the beat), highs make it finer.
 precision highp float;
 
 uniform vec3      iResolution;
@@ -34,32 +34,32 @@ void main() {
   }
   vec2 videoUv = centered + 0.5;
 
-  // velikost mrizky. default 100 dotu na sirku, bass ji zvetsuje (30-100
-  // podle kopu). Highs ji naopak zjemnuji (pridani aby pri cinelu bylo
-  // hodne malych dots). Vypada to jako breathing grid.
+  // grid size. Default 100 dots across, bass grows it (30..100 by the kick).
+  // Highs make it finer (so on cymbals we get many small dots).
+  // Looks like a breathing grid.
   float gridSize = mix(100.0, 30.0, uBass) + uHigh * 40.0;
 
-  // poloha v bunce ([0,1] uvnitr jedne bunky) a stred bunky (center UV)
+  // position inside a cell ([0,1] within one cell) and centre of the cell
   vec2 cell       = floor(videoUv * gridSize) / gridSize;
   vec2 cellCenter = cell + vec2(0.5) / gridSize;
-  vec2 cellPos    = fract(videoUv * gridSize) - 0.5;  // [-0.5, 0.5] uprostred bunky
+  vec2 cellPos    = fract(videoUv * gridSize) - 0.5;  // [-0.5, 0.5] inside the cell
 
-  // sampluj barvu videa ve stredu bunky. vsechny pixely v bunce dostanou
-  // stejny dot - to je presne to co dela stary tiskac
+  // Sample video colour at the centre of the cell. Every pixel in the
+  // cell gets the same dot, that is exactly what an old printer does.
   vec3 cellColor = texture(iChannel0, cellCenter).rgb;
   float cellLuma = luma(cellColor);
 
-  // radius dot ~ (1-luma) * maxRadius. Temny pixel = velky dot (pokrytí),
-  // svetly = zadny dot (prazdno). sqrt pro hladsi gradienty
-  float maxRadius = 0.45;  // 0.5 = dot by se dotkl sousednich bunek
+  // Dot radius ~ (1 - luma) * maxRadius. Dark pixel = big dot (coverage),
+  // bright = no dot (empty). sqrt for smoother gradients.
+  float maxRadius = 0.45;  // 0.5 would have the dot touch its neighbours
   float radius    = sqrt(1.0 - cellLuma) * maxRadius;
 
-  // SDF: vzdalenost od stredu bunky k danemu bodu, v normalized cell coords
+  // SDF: distance from cell centre to the current point, in normalised cell coords
   float distFromCenter = length(cellPos);
   float dot_ = smoothstep(radius + 0.02, radius - 0.02, distFromCenter);
 
-  // tinting - dot dostane barvu podle sampleovaneho pixelu (ne plnou cernou).
-  // bez toho je to jen BW komiks, s tim dostaneme CMYK feel
+  // Tinting: the dot takes the colour of the sampled pixel (not pure black).
+  // Without this it is a B&W comic, with it we get a CMYK feel.
   vec3 color = cellColor * dot_;
 
   outColor = vec4(color, 1.0);

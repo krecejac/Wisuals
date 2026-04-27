@@ -1,19 +1,20 @@
-// Modul 3 - Video Reactive (v1.0 iframe verze)
-// Orchestrator. Audio pipeline bezi v parentovi (app.js) - sdilim si AudioAnalyzer
-// instanci pres window.parent.sharedAudio. Bez parent = stub s nulami
-// (kdyby nekdo otevrel video.html primo, at nic nespadne).
+// Module 3, Video Reactive (v1.0 iframe version).
+// Orchestrator. Audio pipeline runs in the parent (app.js), we share the
+// AudioAnalyzer instance via window.parent.sharedAudio. Without the parent
+// we fall back to a stub of zeros (so nothing crashes if someone opens
+// video.html directly).
 //
-// UI v parent top-baru muze zamknout/odemknout shadery pres window.videoModule:
-//   setPrimary(idx | 'auto')     - lock primarniho shaderu (nebo auto - CLIP_TO_SHADER)
-//   setSecondary(idx | 'auto' | 'none') - lock secondary (none = zadny stacking)
-//   getShaderList()              - seznam nazvu pro vyplneni dropdownu
-//   getCurrentShaders()          - { primary, secondary, primaryLocked, secondaryLocked }
+// UI in the parent top-bar can lock/unlock shaders via window.videoModule:
+//   setPrimary(idx | 'auto')            - lock primary shader (or auto = CLIP_TO_SHADER)
+//   setSecondary(idx | 'auto' | 'none') - lock secondary (none = no stacking)
+//   getShaderList()                     - names list for filling the dropdown
+//   getCurrentShaders()                 - { primary, secondary, primaryLocked, secondaryLocked }
 //
-// Stavba modulu:
-//   config.js          - staticka data (cesty, limity, mapy shaderu)
-//   scrub_ring.js      - ring buffer pro tempo_scrub shader
-//   render_pipeline.js - 5 render targetu + 3 materialy + multi-pass logika
-//   tento soubor       - klip switching, main loop
+// Module layout:
+//   config.js          - static data (paths, limits, shader maps)
+//   scrub_ring.js      - ring buffer for tempo_scrub shader
+//   render_pipeline.js - 5 render targets + 3 materials + multi-pass logic
+//   this file          - clip switching, main loop
 
 import * as THREE from 'three';
 import {
@@ -25,13 +26,13 @@ import {
 import { ScrubRing }      from './scrub_ring.js';
 import { RenderPipeline } from './render_pipeline.js';
 
-// ---- DOM ----
+// DOM
 const statusEl = document.getElementById('status');
 
-// ---- PARENT AUDIO ----
-// Kdyz tohle bezi v iframe (normalne) , parent nam strcil AudioAnalyzer
-// do window.parent.sharedAudio. Kdyby nekdo otevrel tenhle soubor samostatne,
-// dame stub s nulami - aspon to nespadne na null pri prvnim frame.
+// PARENT AUDIO.
+// When this runs in an iframe (normal case) the parent has put the
+// AudioAnalyzer on window.parent.sharedAudio. If someone opens this file
+// standalone we use a stub of zeros so nothing trips on a null first frame.
 const ZERO_FEATURES = {
   bpm: 0, isBeat: false, flux: 0,
   bass: 0, mid: 0, high: 0, centroid: 0,
@@ -46,9 +47,10 @@ const audio = window.parent.sharedAudio || {
   onBeat: null,
 };
 
-// ---- KLIPY ----
-// video prvky drzime mimo DOM - Brave na AMD Renoir crashuje kdyz video jde primo
-// do WebGL textury, takze jede workaround video -> 2D canvas -> CanvasTexture
+// CLIPS.
+// We keep video elements out of the DOM. Brave on AMD Renoir crashes when
+// video goes straight to a WebGL texture, so we use the workaround
+// video -> 2D canvas -> CanvasTexture instead.
 const clips = CLIP_PATHS.map(path => {
   const videoEl = document.createElement('video');
   videoEl.crossOrigin = 'anonymous';
@@ -61,20 +63,21 @@ const clips = CLIP_PATHS.map(path => {
 });
 
 let currentClipIndex      = 0;
-// opener - prvni entry poolu klipu 0 pri startu. Zbytek poolu uz jde random
-// az pri dalsich prepnutich v pickShaderPair().
+// Opener: first entry of clip 0's pool on startup. Subsequent switches
+// go random via pickShaderPair().
 let currentPrimaryIndex   = CLIP_TO_SHADER[0][0].primary;
 let currentSecondaryIndex = CLIP_TO_SHADER[0][0].secondary;
 let lastSwitchTime        = 0;
 let currentClipStartTime  = 0;
 
-// User locks z parent UI. null = auto, jinak fixni index shaderu.
-// Pro secondary slot je navic 'none' - znamena zadny stacking (jen primary).
+// User locks from parent UI. null = auto, otherwise a fixed shader index.
+// The secondary slot also has 'none' which means no stacking (primary only).
 let primaryLock   = null;
 let secondaryLock = null;
 
-// Transition state - clipIndex === -1 mimo prechod. Typ prechodu (0=crossfade,
-// 1=glitch, 2=luma wipe) losujeme v switchToClip, at kazdy switch nevypada stejne.
+// Transition state. clipIndex === -1 means we are not in a transition.
+// Transition type (0=crossfade, 1=glitch, 2=luma wipe) is rolled in
+// switchToClip so each switch looks a bit different.
 const transition = {
   clipIndex: -1,
   primary:   0,
@@ -83,35 +86,35 @@ const transition = {
   type:      0,
 };
 
-// dva canvasy - current + next klip. Mimo prechod kreslime jen do current,
-// behem prechodu do obou. Pri finalizeTransition svap referenci.
+// two canvases: current + next clip. Outside a transition we draw only
+// to current, during a transition to both. finalizeTransition swaps refs.
 let videoCanvas     = document.createElement('canvas');
 let videoCtx        = videoCanvas.getContext('2d');
 let videoCanvasNext = document.createElement('canvas');
 let videoCtxNext    = videoCanvasNext.getContext('2d');
 
-// ---- AUDIO SMOOTH ----
-// EMA vyhlazene audio features pro shadery. Bass/mid/high jsou tri FFT pasma,
-// centroid a flux jsou dost sumive raw, tak je taky filtrujeme.
+// AUDIO SMOOTH.
+// EMA-smoothed audio features for shaders. Bass/mid/high are three FFT
+// bands, centroid and flux are noisy raw, so they get filtered too.
 const smooth = { bass: 0, mid: 0, high: 0, centroid: 0, flux: 0, rms: 0 };
 
-// ---- BEAT EVENTS ----
+// BEAT EVENTS
 let beatFlash = 0;
 let zoomPunch = 0;
 
-// tempo-synced zoom tiky - nezavisle na onBeat detektoru, podle BPM
+// tempo-synced zoom ticks. Independent of onBeat detector, driven by BPM.
 let lastTempoBeat  = 0;
 let tempoTickCount = 0;
 
-// ---- THREE.JS + PIPELINE ----
+// THREE.JS + PIPELINE
 let renderer, pipeline, scrubRing;
 let videoTexture, videoTextureNext;
 let ready = false;
 
-// sin oscilator pro tempo_scrub shader
+// sin oscillator for tempo_scrub shader
 let scrubPhase = 0;
 
-// ---- HELPERS ----
+// HELPERS
 
 async function loadShaders() {
   const entries = await Promise.all(
@@ -124,8 +127,9 @@ async function loadShaders() {
   return Object.fromEntries(entries);
 }
 
-// vybere dvojici z poolu daneho klipu, pak aplikuje user locks.
-// Primary lock = nastav primary. Secondary lock = nastav secondary (nebo null pro 'none').
+// Pick a pair from the clip's pool, then apply user locks.
+// Primary lock overrides primary. Secondary lock overrides secondary
+// (or sets it to null for 'none').
 function pickShaderPair(clipIndex) {
   const pool = CLIP_TO_SHADER[clipIndex];
   const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -137,8 +141,8 @@ function pickShaderPair(clipIndex) {
   };
 }
 
-// aplikuje user lock hned, bez cekani na dalsi clip switch - kdyz user vybere
-// shader, chce ho videt ted ne za 12 sekund
+// Apply user lock right away without waiting for the next clip switch.
+// When user picks a shader they want to see it now, not in 12 seconds.
 function applyLocksNow() {
   if (primaryLock !== null) {
     currentPrimaryIndex = primaryLock;
@@ -150,7 +154,7 @@ function applyLocksNow() {
   }
 }
 
-// spocita rozmery render bufferu - zachova aspect okna ale capuje na MAX_BUFFER_*
+// Compute render buffer size. Keeps window aspect but caps to MAX_BUFFER_*.
 function computeBufferSize() {
   const windowWidth  = window.innerWidth;
   const windowHeight = window.innerHeight;
@@ -161,14 +165,15 @@ function computeBufferSize() {
   };
 }
 
-// ---- START ----
-// V iframe pouzivame parent sharedAudio, ten uz bezi. Takze spustime rovnou
-// bez overlay klik. Jen pockame na shadery + prvni video frame.
+// START.
+// In the iframe we use parent sharedAudio which is already running, so we
+// start directly without a click-to-start overlay. We only wait for shaders
+// + the first video frame.
 
 async function start() {
-  // onBeat callback: pri kazdem beatu blikneme + potencialne zahajime clip switch.
-  // Kdyz uz parent drive registroval sveho listenera (jiny modul), tak ten
-  // nechame a pripojime si vlastniho pres wrapper.
+  // onBeat callback: flash on every beat + potentially trigger a clip switch.
+  // If the parent already registered a listener (another module), keep it
+  // and chain ours on top via a wrapper.
   const prevOnBeat = audio.onBeat;
   audio.onBeat = () => {
     if (prevOnBeat) prevOnBeat();
@@ -243,7 +248,7 @@ window.addEventListener('resize', () => {
   pipeline.setSize(computeBufferSize());
 });
 
-// ---- CLIP SWITCHING ----
+// CLIP SWITCHING
 
 function switchToClip(newIndex) {
   if (transition.clipIndex !== -1) return;
@@ -282,16 +287,16 @@ function finalizeTransition() {
 
 function switchToNextClip() { switchToClip((currentClipIndex + 1) % clips.length); }
 
-// ---- PARENT API ----
-// Parent top-bar UI muze zamknout shader sloty. null = auto (CLIP_TO_SHADER pool).
+// PARENT API.
+// Parent top-bar UI can lock shader slots. null = auto (CLIP_TO_SHADER pool).
 window.videoModule = {
   setPrimary(value) {
-    // 'auto' nebo null -> auto mode, jinak ocekavame index do SHADER_VARIANTS
+    // 'auto' or null -> auto mode, otherwise we expect a SHADER_VARIANTS index
     primaryLock = (value === 'auto' || value == null) ? null : value;
     applyLocksNow();
   },
   setSecondary(value) {
-    // 'auto' -> auto mode, 'none' -> zadny secondary, jinak index
+    // 'auto' -> auto mode, 'none' -> no secondary, otherwise an index
     if (value === 'auto' || value == null) secondaryLock = null;
     else if (value === 'none')             secondaryLock = 'none';
     else                                   secondaryLock = value;
@@ -310,18 +315,19 @@ window.videoModule = {
   },
 };
 
-// ---- MAIN LOOP ----
+// MAIN LOOP
 
 function loop() {
   requestAnimationFrame(loop);
 
-  // fallback switch pri tichu - normalne prepinaji beaty, kdyz ale do MAX_CLIP_MS
-  // zadny nedorazil (ticho / detektor nic neviml), prepneme natvrdo.
+  // Fallback switch on silence. Beats normally drive switches, but if no
+  // beat arrives within MAX_CLIP_MS (silence or detector missed it), force
+  // a switch.
   if (transition.clipIndex === -1 && performance.now() - lastSwitchTime > MAX_CLIP_MS) {
     switchToNextClip();
   }
 
-  // current klip -> canvas -> texture
+  // current clip -> canvas -> texture
   const currentClip = clips[currentClipIndex];
   const isScrubClip = SHADER_VARIANTS[currentPrimaryIndex].name === 'tempo_scrub';
   if (currentClip.readyState >= 2) {
@@ -330,7 +336,7 @@ function loop() {
     if (isScrubClip) scrubRing.write(videoCanvas);
   }
 
-  // next klip jen behem prechodu
+  // next clip only during a transition
   if (transition.clipIndex !== -1) {
     const nextClip = clips[transition.clipIndex];
     if (nextClip.readyState >= 2) {
@@ -339,30 +345,32 @@ function loop() {
     }
   }
 
-  // audio features + EMA vyhlazeni. Sensitivity z parent UI nasobi bass/mid/high,
-  // aby tise skladby taky hnuly obrazem. Responsiveness slider ide primo na EMA alpha.
+  // Audio features + EMA smoothing. Sensitivity from parent UI multiplies
+  // bass/mid/high so quieter tracks still move the image. Responsiveness
+  // slider goes straight to the EMA alpha.
   const features = audio.getFeatures();
   const params = window.parent.sharedParams || { sensitivity: 1, responsiveness: 0.25, intensity: 1 };
   const sens = params.sensitivity;
-  // responsiveness 0..1 primo jako alpha, jen orizle na 0.02..0.95
+  // responsiveness 0..1 used directly as alpha, just clamped to 0.02..0.95
   const alpha = Math.max(0.02, Math.min(0.95, params.responsiveness));
 
   smooth.bass += (Math.min(1, (features.bass / 255) * sens) - smooth.bass) * alpha;
   smooth.mid  += (Math.min(1, (features.mid  / 255) * sens) - smooth.mid)  * alpha;
   smooth.high += (Math.min(1, (features.high / 255) * sens) - smooth.high) * alpha;
-  // RMS si pocitam lokalne - AudioAnalyzer ho ma ale jen interne pro mood
-  // mapper, neprobublava ven do features. Stejny vzorec jako tam.
+  // RMS computed locally. AudioAnalyzer keeps it internally for the mood
+  // mapper but does not expose it in features. Same formula as there.
   const rmsRaw = (features.bass + features.mid + features.high) / (3 * 255);
   smooth.rms += (Math.min(1, rmsRaw * sens) - smooth.rms) * alpha;
 
-  // centroid a flux taky jedou na responsiveness alphu, stejne jako bass/mid/high.
-  // drive mely fix alpha (0.1 a 0.5), takze responsiveness na ne neplatil.
+  // centroid and flux also follow the responsiveness alpha, same as
+  // bass/mid/high. They used to have fixed alphas (0.1 and 0.5) so the
+  // responsiveness slider had no effect on them.
   const normCentroid = Math.min(1, features.centroid / 8000);
   const normFlux     = Math.min(1, features.flux / 30);
   smooth.centroid += (normCentroid - smooth.centroid) * alpha;
   smooth.flux     += (normFlux     - smooth.flux)     * alpha;
 
-  // tempo-synced zoom - tikame si sami podle BPM (60000/bpm ms na beat).
+  // tempo-synced zoom. We tick ourselves from BPM (60000/bpm ms per beat).
   if (features.bpm && features.bpm > 0) {
     const beatInterval = 60000 / features.bpm;
     const nowMs = performance.now();
@@ -377,16 +385,16 @@ function loop() {
     }
   }
 
-  // beatFlash + zoomPunch decay scaluje s responsiveness, mensi multiplikator
-  // u flash (drzi dele), vetsi u zoom punch (ostrejsi kop). Default slider
-  // (0.25) odpovida puvodnim hodnotam 0.88 / 0.7. Floor zabranuje akumulaci
-  // na konstantni 1 pri velmi nizke responsiveness.
+  // beatFlash + zoomPunch decay scales with responsiveness. Smaller multi
+  // for flash (holds longer), bigger for zoom punch (sharper kick). Default
+  // slider (0.25) gives the original values 0.88 / 0.7. Floor stops the
+  // values from piling up to a constant 1 at very low responsiveness.
   const beatFlashDecay = Math.max(0.05, alpha * 0.5);
   const zoomPunchDecay = Math.min(1, Math.max(0.15, alpha * 1.2));
   beatFlash *= 1.0 - beatFlashDecay;
   zoomPunch *= 1.0 - zoomPunchDecay;
 
-  // scrub source - pro scrub klip sahnem do ringu, jinak live video.
+  // Scrub source. For the scrub clip read from the ring, otherwise live video.
   let currentSourceTexture = videoTexture;
   if (isScrubClip && scrubRing.fill >= 2) {
     const bpmForScrub     = features.bpm || 90;
@@ -398,9 +406,10 @@ function loop() {
   }
 
   const clipTime = (performance.now() - currentClipStartTime) / 1000;
-  // intensity nasobi audio amplitudy do shaderu, clamp 1.5 aby shader uniformy
-  // nepretekly cely rozsah. Tenhle modul nepouziva mood ani harmonic features -
-  // zadny chord/key/chroma/mood do shaderu nepouste.
+  // intensity scales the audio amplitudes going into the shaders, clamp 1.5
+  // so shader uniforms do not blow past their useful range. This module
+  // does not use mood or harmonic features. No chord/key/chroma/mood is
+  // sent to the shaders.
   const intensity = params.intensity;
   const audioState = {
     ...smooth,
@@ -411,13 +420,13 @@ function loop() {
     rms:  Math.min(1.5, smooth.rms  * intensity),
   };
 
-  // 1. current klip -> primary [-> secondary] -> targetA
+  // 1. current clip -> primary [-> secondary] -> targetA
   pipeline.renderEffectChain(
     currentPrimaryIndex, currentSecondaryIndex,
     currentSourceTexture, pipeline.targetA, audioState, clipTime
   );
 
-  // 1b. behem prechodu next klip -> targetB a spocitame mix value
+  // 1b. during a transition: next clip -> targetB and compute mix value
   let mixValue = 0;
   if (transition.clipIndex !== -1) {
     const nextClipTime = (performance.now() - transition.startTime) / 1000;
@@ -431,10 +440,11 @@ function loop() {
   // 2. composite targetA + targetB -> targetC
   pipeline.composite(mixValue, transition.type);
 
-  // 3. polish pass -> obrazovka. Intensity tu ma dva vlivy:
-  //   1) nasobi beatFlash/zoomPunch eventy (pulzace na hudbu)
-  //   2) jako uIntensity uniform driv staticky look (saturace + vignette),
-  //      tj. user vidi rozdil pri menu intensity i pri tichu
+  // 3. polish pass -> screen. Intensity has two roles here:
+  //   1) multiplies beatFlash/zoomPunch events (music-driven pulses)
+  //   2) as the uIntensity uniform it drives the static look (saturation
+  //      + vignette), so the user sees a change from the slider even on
+  //      silence
   const events = {
     beatFlash: beatFlash * intensity,
     zoomPunch: zoomPunch * intensity,
@@ -442,7 +452,7 @@ function loop() {
   };
   pipeline.renderPolish(pipeline.targetC.texture, audioState, events, clipTime);
 
-  // 4. snapshot history (raw targetC) pro feedback_trails
+  // 4. snapshot history (raw targetC) for feedback_trails
   pipeline.snapshotHistory();
 
   if (transition.clipIndex !== -1 && mixValue >= 1) {
@@ -450,8 +460,9 @@ function loop() {
   }
 }
 
-// async start - kdyby WebGL nelo nebo neco jineho selhalo, posleme hlasku
-// parentovi aby ukazal overlay s fix navodem (typicky AMD video decode bug)
+// Async start. If WebGL fails or anything else trips, send the message to
+// the parent so it can show the overlay with the fix (typically AMD video
+// decode bug).
 start().catch((err) => {
   console.error('video module failed to start:', err);
   if (window.parent && typeof window.parent.showLoadError === 'function') {

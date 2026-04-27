@@ -1,18 +1,18 @@
 /*
- * app.js (v1.0) — top-level orchestration for the whole app
+ * app.js (v1.0). Top-level glue for the whole app.
  *
- * What we do here:
+ * What happens here:
  *  - on start we keep the landing view up so the user can pick an audio source
  *  - once audio begins, we switch to the app view and load a module iframe
  *  - shared audio + params live on window.* so the iframe can read them
- *  - top bar auto-hides after 3s of inactivity (cursor too); mouse wakes it
+ *  - top bar auto-hides after 3s of inactivity (cursor too), mouse wakes it
  *  - debug HUD is only rendered when toggled on (HUD button)
  */
 
 (function () {
   'use strict';
 
-  // ── DOM refs ───────────────────────────────────────────────────────────
+  // DOM refs
   const landingView  = document.getElementById('landing');
   const appView      = document.getElementById('app');
   const moduleFrame  = document.getElementById('moduleFrame');
@@ -55,8 +55,7 @@
   const hudFlux     = document.getElementById('hudFlux');
   const hudCentroid = document.getElementById('hudCentroid');
   const hudBeatDot  = document.getElementById('hudBeatDot');
-  // chroma is rendered as 12 vertical bars sharing a parent
-  const hudChroma   = Array.from(
+  const hudChroma = Array.from(
     document.querySelectorAll('#hudChroma .chroma-bar')
   );
 
@@ -66,14 +65,14 @@
   const retroPicker  = document.getElementById('retroPicker');
   const selScenery   = document.getElementById('selScenery');
 
-  // shared state with the iframe modules - iframes read these via
-  // window.parent.sharedAudio / sharedParams (same-origin)
+  // shared state with the iframe modules. Iframes read these via
+  // window.parent.sharedAudio / sharedParams (same-origin).
   window.sharedAudio  = null;
   window.sharedParams = {
-    sensitivity: parseFloat(sldSensitivity.value),
+    sensitivity:    parseFloat(sldSensitivity.value),
     responsiveness: parseFloat(sldResponsiveness.value),
-    intensity:   parseFloat(sldIntensity.value),
-    scenery:     selScenery.value,   // 'auto' | 'mountains' | 'city' | 'palms'
+    intensity:      parseFloat(sldIntensity.value),
+    scenery:        selScenery.value,   // 'auto' | 'mountains' | 'city' | 'palms'
   };
 
   const MODULE_PATHS = {
@@ -84,16 +83,17 @@
   const DEFAULT_MODULE = 'retro';
   const HIDE_DELAY_MS  = 3000;
 
-  // Pro kazdy modul transitive closure pouzitych priznaku - i kdyz se priznak
-  // pouziva pres mezivypocty (mood pouziva bpm+rms+centroid+chord, takze
-  // kdyz modul cte mood, ma tu i bpm/rms/centroid).
-  // false => "n/a" v panelu (sedy pruh) at je videt, ze modul tu vec neresi.
+  // Per-module transitive closure of features used. Even features used
+  // through intermediate steps count (mood needs bpm+rms+centroid+chord,
+  // so a module that reads mood also has those flagged).
+  // false means "n/a" in the panel (grey bar) so the user sees the module
+  // does not use that feature.
   const MODULE_FEATURES = {
-    // retro: bass/high/bpm/key/beat primo, flux pres bpm, chroma pres key
+    // retro: bass/high/bpm/key/beat directly, flux via bpm, chroma via key
     retro: { bpm: true, key: true, chord: false, mood: false, bass: true, mid: false, high: true, beat: true, rms: false, flux: true, centroid: false, chroma: true },
-    // flow pouziva vsechno (mood + harmonic vcetne)
+    // flow uses everything (mood + harmonic too)
     flow:  { bpm: true, key: true, chord: true,  mood: true,  bass: true, mid: true,  high: true, beat: true, rms: true,  flux: true, centroid: true,  chroma: true },
-    // video pouziva vsechno krome mood a harmonic (chord/key/chroma)
+    // video uses everything except mood and harmonic (chord/key/chroma)
     video: { bpm: true, key: false, chord: false, mood: false, bass: true, mid: true,  high: true, beat: true, rms: true,  flux: true, centroid: true,  chroma: false },
   };
 
@@ -101,7 +101,7 @@
   let hideTimer     = null;
   let debugVisible  = false;
 
-  // ═══ audio start handlers ════════════════════════════════════════════════
+  // audio start handlers
 
   function showError(msg) {
     landingError.textContent = msg;
@@ -113,8 +113,8 @@
     landingError.textContent = '';
   }
 
-  // Drzim si vybrany stream a zdroj dokud user neklikne SPUSTIT.
-  // Kdyz user prepne na jinou kartu, predchozi stream zavru.
+  // Hold the picked stream and source until user clicks LAUNCH.
+  // When user picks a different card, close the previous stream first.
   let preparedStream = null;
   let preparedSource = null;
 
@@ -131,8 +131,8 @@
     srcCards.forEach(card => {
       card.classList.remove('selected');
       const status = card.querySelector('.status');
-      // hw karta ma jiny initial label nez ostatni, tak si vyberu spravny
-      // podle data-status (idle/setup) a podle data-source
+      // hw card has different initial label than the others, pick the right
+      // one based on data-status (idle/setup) and data-source
       let label = 'not set';
       if (status.dataset.status === 'setup') label = 'setup required';
       else if (card.dataset.source === 'hw') label = 'not detected';
@@ -158,14 +158,14 @@
     btnLaunch.disabled = false;
   }
 
-  // Tab share — primarni cesta na Chromium, user vybira kartu + audio.
+  // Tab share. Primary path on Chromium, user picks a tab + audio.
   async function handleTabShare() {
     hideError();
     resetPrepared();
     let displayStream;
     try {
       displayStream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,  // video je required aby Chrome nabidl picker
+        video: true,  // video is required for Chrome to show the picker
         audio: true,
       });
     } catch (err) {
@@ -178,21 +178,22 @@
     const audioTracks = displayStream.getAudioTracks();
     if (audioTracks.length === 0) {
       displayStream.getTracks().forEach((t) => t.stop());
-      showError('No audio in the shared stream — tick "Share tab audio" at the bottom of the dialog.');
+      showError('No audio in the shared stream. Tick "Share tab audio" at the bottom of the dialog.');
       return;
     }
 
     displayStream.getVideoTracks().forEach((t) => t.stop());
     const audioOnlyStream = new MediaStream(audioTracks);
 
-    // tab-capture mixer plaska transienty, zesilim to pred analyzou
+    // tab-capture mixer flattens transients, boost it before analysis
     preparedStream = boostTabStream(audioOnlyStream);
     markCardReady('tab', 'shared tab');
   }
 
-  // Tab-share only. Gain zvedne uroven, highshelf vytahne vysoke frekvence
-  // (transienty a percussion), dohromady to counter-uje tab mixer kompresi.
-  // Kontext si drzim v closure, aby ho GC nezahodil dokud hraje audio.
+  // Tab-share only. Gain raises the level, highshelf pulls up the high
+  // frequencies (transients and percussion). Together they counter the
+  // tab mixer compression. We hold the context in a closure so GC doesn't
+  // drop it while audio is playing.
   let tabBoostCtx = null;
   function boostTabStream(stream) {
     tabBoostCtx = new AudioContext();
@@ -203,36 +204,36 @@
 
     const preEmphasis = tabBoostCtx.createBiquadFilter();
     preEmphasis.type = 'highshelf';
-    preEmphasis.frequency.value = 3000;  // nad touto frekvenci zesiluje
-    preEmphasis.gain.value = 3;           // +3 dB na transienty (vic prepaluje highs)
+    preEmphasis.frequency.value = 3000;  // boost above this frequency
+    preEmphasis.gain.value = 3;           // +3 dB on transients (more punch on highs)
 
     const destination = tabBoostCtx.createMediaStreamDestination();
     source.connect(gain).connect(preEmphasis).connect(destination);
     return destination.stream;
   }
 
-  // Mic/loopback/hw - vsechny 3 pouzivaji getUserMedia + device picker.
-  // Rozdil je jen v mesagingu na karte, tak je resim jednou funkci.
+  // Mic/loopback/hw. All three use getUserMedia + device picker.
+  // Only the on-card messaging differs, so one function handles all three.
   async function handleDevicePick(sourceKey) {
     hideError();
     resetPrepared();
     try {
-      // musim mit permission nez enumerateDevices, jinak devicy nemaji labely
+      // need permission before enumerateDevices, otherwise devices have no labels
       const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
       probe.getTracks().forEach(t => t.stop());
 
       const devices = await navigator.mediaDevices.enumerateDevices();
       const inputs = devices.filter(device => device.kind === 'audioinput');
       micDeviceSel.innerHTML = inputs.map((device, idx) =>
-        `<option value="${device.deviceId}">${device.label || 'Vstup ' + (idx + 1)}</option>`
+        `<option value="${device.deviceId}">${device.label || 'Input ' + (idx + 1)}</option>`
       ).join('');
 
-      // picker presunu do karty podle toho, na ktere se klikalo
+      // move picker into the card the user just clicked
       const targetCard = document.querySelector(`.src-card[data-source="${sourceKey}"]`);
       targetCard.querySelector('.src-body').appendChild(micPickerWrap);
       micPickerWrap.classList.remove('hidden');
 
-      // rovnou otevru stream na vychozi (prvni v seznamu) device
+      // open a stream on the default (first listed) device right away
       await openDeviceStream(sourceKey);
     } catch (err) {
       showError('Could not access the microphone. Check browser permissions.');
@@ -258,14 +259,14 @@
     }
   }
 
-  // kdyz user zmeni device v dropdownu, prepneme stream
+  // when user changes the device dropdown, swap the stream
   micDeviceSel.addEventListener('change', () => {
     if (preparedSource && preparedSource !== 'tab') {
       openDeviceStream(preparedSource);
     }
   });
 
-  // finalni launch - az se klikne na SPUSTIT
+  // final launch. Triggered by clicking LAUNCH.
   async function handleLaunch() {
     hideError();
     if (!preparedStream) {
@@ -283,9 +284,9 @@
       return;
     }
     // Hook beat events directly on the BeatTracker callback. AudioAnalyzer
-    // forwards beats to analyzer.onBeat, but moduly si ho prepisuji pro svoje
-    // efekty (smoothBeat=1, atd.), takze HUD listener tam nevydrzi. Wrappujeme
-    // to o uroven niz, aby HUD vzdy stihnul flash.
+    // forwards beats to analyzer.onBeat, but the modules overwrite that for
+    // their own effects (smoothBeat=1 etc.), so a HUD listener there would
+    // not survive. Wrap one level lower so the HUD flash always fires.
     if (analyzer._beatTracker) {
       const origBeatCallback = analyzer._beatTracker.onBeat;
       analyzer._beatTracker.onBeat = () => {
@@ -303,14 +304,14 @@
   btnHw.addEventListener('click', () => handleDevicePick('hw'));
   btnLaunch.addEventListener('click', handleLaunch);
 
-  // ENTER v landingu = launch
+  // ENTER on the landing page also launches
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && landingView.classList.contains('active') && !btnLaunch.disabled) {
       handleLaunch();
     }
   });
 
-  // ═══ view switching ══════════════════════════════════════════════════════
+  // view switching
 
   function enterApp() {
     landingView.classList.remove('active');
@@ -321,7 +322,7 @@
   }
 
   function exitApp() {
-    // close the audio context — stops every detector that was feeding from it
+    // close the audio context. This stops every detector feeding from it.
     if (window.sharedAudio && window.sharedAudio.audioCtx) {
       window.sharedAudio.audioCtx.close().catch(() => {});
     }
@@ -344,9 +345,9 @@
 
   btnExit.addEventListener('click', exitApp);
 
-  // ═══ load error overlay ════════════════════════════════════════════════
-  // Modules call window.parent.showLoadError(msg) when their startup throws.
-  // We detect WebGL-specific failures and surface the AMD video-decode flag
+  // load error overlay.
+  // Modules call window.parent.showLoadError(msg) when startup throws.
+  // We detect WebGL-specific failures and show the AMD video-decode flag
   // workaround, otherwise just show the raw error.
   const loadErrorEl    = document.getElementById('loadError');
   const loadErrorMsgEl = document.getElementById('loadErrorMsg');
@@ -377,7 +378,7 @@
     exitApp();
   });
 
-  // ═══ modules ═════════════════════════════════════════════════════════════
+  // modules
 
   function loadModule(name) {
     if (!MODULE_PATHS[name] || name === currentModule) return;
@@ -386,9 +387,9 @@
     for (const btn of modButtons) {
       btn.classList.toggle('active', btn.dataset.module === name);
     }
-    // shader picker jen pro moduly ktere expozuji videoModule API (ted jen video)
+    // shader picker only for modules exposing the videoModule API (video for now)
     shaderPicker.classList.toggle('hidden', name !== 'video');
-    // scenery picker jen pro retro modul
+    // scenery picker only for the retro module
     retroPicker.classList.toggle('hidden', name !== 'retro');
   }
 
@@ -396,7 +397,7 @@
     window.sharedParams.scenery = selScenery.value;
   });
 
-  // Iframe swallows mousemove events; the parent document never sees them, so
+  // Iframe swallows mousemove events, the parent document never sees them, so
   // the top bar would stay hidden forever. Modules are same-origin, so we can
   // attach listeners directly to the iframe document and forward to showBar().
   moduleFrame.addEventListener('load', () => {
@@ -409,9 +410,10 @@
     } catch (err) {
       console.warn('autohide listener attach failed:', err);
     }
-    // pro video modul pockame az se videoModule API zaregistruje a pak naplnime
-    // dropdowny nazvy shaderu. Modul API neni hned po "load" eventu - start()
-    // je async (fetch shaderu, video play) - takze pollujeme par ms.
+    // For the video module wait until the videoModule API registers and then
+    // fill the dropdown with shader names. The API does not exist right after
+    // the "load" event because start() is async (shader fetch, video play),
+    // so we poll for a few ms.
     if (currentModule === 'video') {
       populateShaderDropdowns();
     }
@@ -421,7 +423,7 @@
     btn.addEventListener('click', () => loadModule(btn.dataset.module));
   }
 
-  // ═══ sliders ═════════════════════════════════════════════════════════════
+  // sliders
 
   function wireSlider(slider, valEl, key) {
     const update = () => {
@@ -437,22 +439,22 @@
   wireSlider(sldResponsiveness, valResponsiveness, 'responsiveness');
   wireSlider(sldIntensity,      valIntensity,      'intensity');
 
-  // ═══ shader picker (video modul) ══════════════════════════════════════════
+  // shader picker (video module)
 
-  // naplni oba dropdowny nazvy shaderu z videoModule.getShaderList().
-  // Volam az po load event + kratky polling, protoze videoModule API se
-  // registruje az po async fetch shaderu v iframu.
+  // Fills both dropdowns with shader names from videoModule.getShaderList().
+  // Called after the load event with short polling, because the videoModule
+  // API only registers after async shader fetch inside the iframe.
   function populateShaderDropdowns() {
     const tryPopulate = (attempt) => {
       const mod = moduleFrame.contentWindow && moduleFrame.contentWindow.videoModule;
       if (!mod) {
-        // jeste se nenaregistrovalo - zkusime jeste par krat
+        // not registered yet, try a few more times
         if (attempt < 20) setTimeout(() => tryPopulate(attempt + 1), 100);
         return;
       }
       const shaderNames = mod.getShaderList();
 
-      // Primary: Auto + shadery. Value 'auto' = auto, jinak string indexu.
+      // Primary: Auto + shaders. Value 'auto' or stringified index.
       selPrimary.innerHTML = '';
       const autoPrim = document.createElement('option');
       autoPrim.value = 'auto';
@@ -465,7 +467,7 @@
         selPrimary.appendChild(opt);
       });
 
-      // Secondary: Auto + None + shadery. Value 'auto'/'none' nebo string indexu.
+      // Secondary: Auto + None + shaders. Value 'auto' / 'none' or stringified index.
       selSecondary.innerHTML = '';
       const autoSec = document.createElement('option');
       autoSec.value = 'auto';
@@ -508,7 +510,7 @@
     selSecondary.classList.toggle('locked', val !== 'auto');
   });
 
-  // ═══ auto-hide of the bar + cursor ═══════════════════════════════════════
+  // auto-hide of the bar + cursor
 
   function showBar() {
     topBar.classList.remove('hidden');
@@ -539,7 +541,7 @@
     document.body.classList.remove('cursor-hidden');
   }
 
-  // ═══ debug HUD ═══════════════════════════════════════════════════════════
+  // debug HUD
 
   function showDebug() {
     debugVisible = true;
@@ -569,20 +571,20 @@
     }
   }
 
-  // ─── flux sparkline (scrolling history) ──────────────────────────────────
-  // ring buffer of recent flux samples; drawn into hudFlux canvas
+  // flux sparkline (scrolling history).
+  // Ring buffer of recent flux samples drawn into the hudFlux canvas.
   const FLUX_HISTORY_LEN = 90;
   const fluxHistory = new Float32Array(FLUX_HISTORY_LEN);
   let fluxHead = 0;
   const fluxCtx = hudFlux ? hudFlux.getContext('2d') : null;
-  // student note: flux je orientacne 0..30, ale na klidu casto 0..3,
-  // takze mam dynamicky max - bere to nejvetsi z poslednich par hodnot
+  // flux is roughly 0..30 but in calm parts often 0..3, so we keep a
+  // dynamic max from the recent history instead of a fixed scale
   let fluxMaxRecent = 1;
 
   function pushFlux(value) {
     fluxHistory[fluxHead] = value;
     fluxHead = (fluxHead + 1) % FLUX_HISTORY_LEN;
-    // adaptivni max z historie, floor 1, pomalu decays
+    // adaptive max from history, floor 1, slow decay
     let peak = 1;
     for (let i = 0; i < FLUX_HISTORY_LEN; i++) {
       if (fluxHistory[i] > peak) peak = fluxHistory[i];
@@ -598,7 +600,7 @@
     fluxCtx.fillStyle = '#d266ff';
     const barW = width / FLUX_HISTORY_LEN;
     for (let i = 0; i < FLUX_HISTORY_LEN; i++) {
-      // nejstarsi vzorek vlevo, nejnovejsi vpravo
+      // oldest sample on the left, newest on the right
       const ringIdx = (fluxHead + i) % FLUX_HISTORY_LEN;
       const norm    = fluxHistory[ringIdx] / Math.max(1, fluxMaxRecent);
       const barH    = Math.max(1, norm * height);
@@ -672,7 +674,7 @@
         hudMoodDot.style.opacity = '1';
         hudMoodNa.classList.add('hidden');
       } else {
-        // mood is unused by this module — show a clear "not designed" overlay
+        // mood is unused by this module. Show a clear "not designed" overlay
         // across the whole plot, so the user knows the blank plot isn't a bug.
         hudMood.textContent = 'n/a';
         hudMood.className = 'dbg-val na';
@@ -711,7 +713,7 @@
         drawFluxNa();
       }
 
-      // Chroma: 12 vertikalnich pruhu, dominantni nota zvyraznena; n/a => sediva
+      // Chroma: 12 vertical bars, dominant note highlighted, n/a means greyed
       if (map.chroma && features.chroma && hudChroma.length === 12) {
         let dominantIdx = 0, dominantVal = 0;
         for (let i = 0; i < 12; i++) {
@@ -731,7 +733,7 @@
         }
       }
 
-      // Beat indicator - flashes for BEAT_FLASH_MS after each detected beat.
+      // Beat indicator. Flashes for BEAT_FLASH_MS after each detected beat.
       // We use lastBeatTime (set by analyzer.onBeat) instead of features.isBeat
       // because the polling read can miss the one-frame flag.
       if (map.beat) {
@@ -753,7 +755,7 @@
     tick();
   }
 
-  // ═══ fullscreen ══════════════════════════════════════════════════════════
+  // fullscreen
 
   btnFullscreen.addEventListener('click', () => {
     if (document.fullscreenElement) {
@@ -765,7 +767,7 @@
     }
   });
 
-  // ═══ cleanup when the user closes the tab ═══════════════════════════════
+  // cleanup when the user closes the tab
 
   window.addEventListener('beforeunload', () => {
     if (window.sharedAudio && window.sharedAudio.audioCtx) {

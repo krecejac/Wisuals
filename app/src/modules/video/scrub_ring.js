@@ -1,15 +1,15 @@
-// Ring buffer pro tempo_scrub shader. Drzime N downsamplovanych snapshotu
-// current klipu a shader si sahne "zpetne v case" - tim padem video tanci
-// dopredu/dozadu synchronne s basem. Downsample na 480x270 protoze 24 framu
-// v plnym 1080p by zralo ~190 MB pameti.
+// Ring buffer for the tempo_scrub shader. We hold N downsampled snapshots
+// of the current clip and the shader reaches "back in time", so the video
+// dances forward and backward in sync with the bass. Downsample to 480x270
+// because 24 frames at full 1080p would eat ~190 MB of memory.
 //
 // API:
-//   write(sourceCanvas) - zapise snapshot, posune head
-//   read(offset)        - vrati texturu offset framu zpet od nejnovejsiho
-//   reset()             - po prepnuti klipu at novy klip nevidi stare framy
-//   fill                - kolik framu mame ulozenych (0..size)
+//   write(sourceCanvas) - write snapshot, advance head
+//   read(offset)        - return the texture offset frames before the newest
+//   reset()             - on clip switch so the new clip does not see old frames
+//   fill                - how many frames we have stored (0..size)
 //
-// Pocitam "newest frame" jako head-1, protoze head ukazuje kam zapiseme PRISTE.
+// "newest frame" is head-1, because head points to where we will write NEXT.
 
 import * as THREE from 'three';
 
@@ -23,7 +23,7 @@ export class ScrubRing {
     this.ctxs     = [];
     this.textures = [];
 
-    // vytvorime N canvasu + N CanvasTextur, at to mame pripravene predem
+    // Build N canvases + N CanvasTextures upfront so we have them ready.
     for (let slotIndex = 0; slotIndex < size; slotIndex++) {
       const slotCanvas = document.createElement('canvas');
       slotCanvas.width  = width;
@@ -45,7 +45,7 @@ export class ScrubRing {
   }
 
   read(offset) {
-    // newest je head-1, jdeme offset framu dal nazpet
+    // newest is head-1, step offset frames further back from there
     const readIdx = (this.head - 1 - offset + this.size) % this.size;
     return this.textures[readIdx];
   }

@@ -1,22 +1,22 @@
 /**
- * retro_main.js — Retro 80s Synthwave
+ * retro_main.js. Retro 80s Synthwave module.
  *
  * Two-pass render:
- * 1. bgScene (OrthographicCamera) — sky + sun fullscreen shader
- * 2. fgScene (PerspectiveCamera)  — 3D spectrogram waterfall terrain
+ * 1. bgScene (OrthographicCamera). Sky + sun fullscreen shader.
+ * 2. fgScene (PerspectiveCamera). 3D spectrogram waterfall terrain.
  *
  * Terrain is a classic 3D scrolling spectrogram:
- * X axis  = frequency (bass left → treble right)
- * Z axis  = time (near = present, far = past)
- * Y axis  = amplitude (FFT magnitude)
+ *   X axis  = frequency (bass left, treble right)
+ *   Z axis  = time (near = present, far = past)
+ *   Y axis  = amplitude (FFT magnitude)
  *
- * Scroll is delta-time based → constant speed regardless of frame rate.
+ * Scroll is delta-time based so the speed stays constant regardless of FPS.
  *
  * Shaders live in external .glsl files (../../shaders/retro/). We load them
- * asynchronously first and only then build the materials.
+ * asynchronously first and build the materials only after that.
  */
 
-// tiny helper — fetch a text file as string
+// tiny helper, fetch a text file as a string
 async function loadShader(path) {
   const response = await fetch(path);
   if (!response.ok) throw new Error('failed to load shader: ' + path);
@@ -45,17 +45,17 @@ const GRID_D      = 20;
 const GRID_NEAR_Z = 1.7;
 const SCROLL_SPEED = 5.5;
 
-// cap pro velikost render bufferu. stejna logika jako ma modul 3:
-// backbuffer nikdy nepresahne MAX_BUFFER_*, i kdyz to pousti na 4K
-// projektoru nebo na 6-TV stene v 20:9. browser pak upscaluje vystup
-// z canvasu na CSS velikost (GPU to vyridi zadarmo), takze okno vypada
-// ostre a pritom AMD Renoir nemusi renderovat 4K.
+// cap on render buffer size. Same logic as module 3:
+// backbuffer never exceeds MAX_BUFFER_*, even when running on a 4K projector
+// or a 6-TV wall in 20:9. The browser then upscales the canvas output to
+// CSS size (GPU does it for free), so the window looks sharp and AMD Renoir
+// does not have to render at 4K.
 const MAX_BUFFER_WIDTH  = 1920;
 const MAX_BUFFER_HEIGHT = 1080;
 
-// spocita rozmery backbufferu tak, aby se vesly do MAX_BUFFER_* a pritom
-// zachovaly aspect okna — kdyz je okno ultrasirokee (20:9, 32:9), vyjde
-// to treba 1920x864 nebo 1920x540 misto 1920x1080
+// Compute backbuffer size so it fits MAX_BUFFER_* while keeping the window
+// aspect. On ultrawide windows (20:9, 32:9) this gives e.g. 1920x864 or
+// 1920x540 instead of 1920x1080.
 function computeBufferSize() {
   const windowWidth  = window.innerWidth;
   const windowHeight = window.innerHeight;
@@ -73,12 +73,12 @@ for (let c = 0; c < COLS; c++) {
   valleyMask[c] = t < 0.16 ? 0 : Math.pow((t - 0.16) / 0.84, 0.9);
 }
 
-// ── Renderer ──────────────────────────────────────────────────────────────────
+// Renderer
 const renderer = new THREE.WebGLRenderer({ antialias: false });
-// setPixelRatio(1) + capped backbuffer je lepsi nez DPR skalovani: na high-DPI
-// obrazovce se tak nerenderuje nativni rozliseni a FPS zustane pod kontrolou
+// setPixelRatio(1) + capped backbuffer beats DPR scaling: on high-DPI screens
+// we do not render at native resolution and FPS stays under control.
 renderer.setPixelRatio(1);
-// CSS roztahne canvas na cele okno, backbuffer zustane pri svym max rozliseni
+// CSS stretches the canvas to fill the window, backbuffer stays at its max
 renderer.domElement.style.width  = '100vw';
 renderer.domElement.style.height = '100vh';
 const initialBuffer = computeBufferSize();
@@ -86,15 +86,13 @@ renderer.setSize(initialBuffer.width, initialBuffer.height, false);
 renderer.autoClear = false;
 document.body.appendChild(renderer.domElement);
 
-// ─────────────────────────────────────────────────────────────────────────────
-// BACKGROUND SCENE — sky gradient + sun (fullscreen quad)
-// ─────────────────────────────────────────────────────────────────────────────
+// BACKGROUND SCENE: sky gradient + sun (fullscreen quad)
 const bgScene = new THREE.Scene();
 const bgCam   = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 const COF_HUE = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5].map(n => n / 12);
 
-let smoothKeyHue = 0.75;  
+let smoothKeyHue = 0.75;
 let smoothMajor  = 0.5;
 
 const bgMat = new THREE.ShaderMaterial({
@@ -114,9 +112,7 @@ const bgMat = new THREE.ShaderMaterial({
 });
 bgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat));
 
-// ─────────────────────────────────────────────────────────────────────────────
-// FOREGROUND SCENE — 3D spectrogram waterfall terrain
-// ─────────────────────────────────────────────────────────────────────────────
+// FOREGROUND SCENE: 3D spectrogram waterfall terrain
 const fgScene = new THREE.Scene();
 const fgCam   = new THREE.PerspectiveCamera(
   55, window.innerWidth / window.innerHeight, 0.01, 100
@@ -124,7 +120,7 @@ const fgCam   = new THREE.PerspectiveCamera(
 fgCam.position.set(0, 0.9, 1.8);
 fgCam.lookAt(0, 0.09, -8);
 
-// ── Geometry buffers ──────────────────────────────────────────────────────────
+// Geometry buffers
 const heightBuf = new Float32Array(COLS * ROWS);
 const positions = new Float32Array(COLS * ROWS * 3);
 const colors    = new Float32Array(COLS * ROWS * 3);
@@ -152,7 +148,7 @@ const fillGeo = new THREE.BufferGeometry();
 fillGeo.setAttribute('position', posAttr);
 fillGeo.setIndex(triIndices);
 fgScene.add(new THREE.Mesh(fillGeo, new THREE.MeshPhongMaterial({
-  color:     0x04010e,   
+  color:     0x04010e,
   specular:  0x220033,
   shininess: 20,
   side: THREE.DoubleSide,
@@ -161,7 +157,7 @@ fgScene.add(new THREE.Mesh(fillGeo, new THREE.MeshPhongMaterial({
   polygonOffsetUnits: 1,
 })));
 
-// ── Scene lighting ────────────────────────────────────────────────────────────
+// Scene lighting
 const fillAmbient = new THREE.AmbientLight(0x0a0420, 0.8);
 fgScene.add(fillAmbient);
 
@@ -169,7 +165,7 @@ const sunLight = new THREE.DirectionalLight(0xff6600, 1.2);
 sunLight.position.set(0, 4, 6);
 fgScene.add(sunLight);
 
-// ── ROAD — central infinite highway ─────────────────────────────────────────
+// ROAD: central infinite highway
 const ROAD_W = 6.5;
 const roadGeo = new THREE.PlaneGeometry(ROAD_W, GRID_D);
 roadGeo.rotateX(-Math.PI / 2); // lay it flat
@@ -187,11 +183,11 @@ const roadMat = new THREE.ShaderMaterial({
 });
 
 const roadMesh = new THREE.Mesh(roadGeo, roadMat);
-// sit just above floor and centered
+// sit just above floor and centred
 roadMesh.position.set(0, 0.02, GRID_NEAR_Z - GRID_D / 2);
 fgScene.add(roadMesh);
 
-// ── City mode — scrolling skyscrapers ────────────────────────────────────────
+// City mode: scrolling skyscrapers
 
 const buildingFillMat = new THREE.ShaderMaterial({
   uniforms: {
@@ -257,8 +253,8 @@ function makeBoxGridLines(w, h, d, wSeg, hSeg, dSeg) {
 }
 
 const POOL_PAIRS = 12;
-const CITY_Z_FAR = GRID_NEAR_Z - GRID_D;   
-const CITY_Z_NEAR = GRID_NEAR_Z + 1.5;     
+const CITY_Z_FAR  = GRID_NEAR_Z - GRID_D;
+const CITY_Z_NEAR = GRID_NEAR_Z + 1.5;
 
 const cityBuildings = [];
 
@@ -268,9 +264,9 @@ function makeBuildingPair(slotIndex) {
   const h = 3.0 + rng() * 10.0;
   const d = 1.6 + rng() * 2.4;
 
-  // safe zone: po klubovem testu CRT TVky mely overscan + Resolume jeste
-  // obraz skaloval, takze baraky se musi drzet vic ke stredu, jinak
-  // zmizi za ramem TVky.
+  // safe zone: after the club test the CRT TVs had overscan + Resolume
+  // scaled the picture again, so the buildings have to stay closer to
+  // the centre or they get cut off behind the TV bezel.
   const xFrac = 0.16 + rng() * 0.20 + (w / GRID_W);
 
   const wSeg = Math.max(1, Math.round(w / 1.8));
@@ -287,9 +283,9 @@ function makeBuildingPair(slotIndex) {
     fgScene.add(fill);
     fgScene.add(wire);
 
-    // active = scena tenhle prop chce. visible se nastavi az ve framu podle
-    // toho, jestli uz prosel horizontem - aby baraky neskocily v plne
-    // velikosti hned u kamery po respawnu.
+    // active = the scene wants this prop. visible is set per-frame depending
+    // on whether the prop has crossed the horizon, so buildings do not
+    // pop in at full size right next to the camera after respawn.
     cityBuildings.push({ fill, wire, xFrac, side, h, z, active: false });
   }
 }
@@ -311,21 +307,22 @@ function propZAlpha(z) {
 
 function updateCityBuildings(dt, bassLong, highLong, intensity) {
   const dz = SCROLL_SPEED * (GRID_D / (ROWS - 1)) * dt;
-  // intensity skaluje "dychani" mesta. ostry beat pulse vypadal jako lag,
-  // takze jen plynula amplituda z longBass. 0/1/2 -> 0.4/0.9/1.4.
+  // intensity scales the city "breathing". A sharp beat pulse looked like
+  // lag, so we only use the smooth long-bass amplitude. 0/1/2 -> 0.4/0.9/1.4.
   const breathGain = 0.4 + intensity * 0.5;
   for (const building of cityBuildings) {
     if (!building.active) continue;
 
-    // scrolluju dopredu; jakmile prejedu kameru, wrap zpet na horizont.
-    // zAlpha fade zony resi pop in / pop out
+    // scroll forward, once we pass the camera wrap back to the horizon.
+    // zAlpha fade zones handle pop-in / pop-out at the edges.
     building.z += dz;
     if (building.z > CITY_Z_NEAR) building.z -= (CITY_Z_NEAR - CITY_Z_FAR);
 
     const x = building.side * building.xFrac * (GRID_W / 2);
 
-    // levy side reaguje na bass, pravy na highs. longBass/longHigh je pomala
-    // EMA (~0.5s), takze cele mesto "dycha" plynule misto trhanyho skakani.
+    // left side reacts to bass, right side to highs. longBass/longHigh is
+    // a slow EMA (~0.5s) so the whole city breathes smoothly instead of
+    // jerking on every beat.
     const sideFreq   = building.side < 0 ? bassLong : highLong;
     const musicScale = 1.0 + sideFreq * breathGain;
     const yScale     = sceneAlpha * propZAlpha(building.z) * musicScale;
@@ -333,7 +330,7 @@ function updateCityBuildings(dt, bassLong, highLong, intensity) {
 
     building.fill.position.set(x, centerY, building.z);
     building.wire.position.set(x, centerY, building.z);
-    // Math.max drzi scale lehce nad nulou, jinak Three.js stveka pri 0
+    // Math.max keeps the scale just above zero, Three.js complains at 0
     building.fill.scale.y = Math.max(yScale, 0.0001);
     building.wire.scale.y = Math.max(yScale, 0.0001);
     building.fill.visible = true;
@@ -341,26 +338,26 @@ function updateCityBuildings(dt, bassLong, highLong, intensity) {
   }
 }
 
-// ── PALMS — tapered polygon trunk + drooping fronds ───────────────────────
-// This is the palm style from the original v0.7: each tree is a 5-sided
-// polygon tube for the trunk (tapered + slight lean and bend so it doesn't
-// look like a stiff pole), and the crown is a handful of wide triangle
-// strip fronds that droop on a parabolic curve like real leaves would.
-// Every palm gets its own seeded randomness so the pool looks varied.
-// Both a dark fill and a green wire overlay are drawn together, matching
-// the wireframe aesthetic of the rest of the scene.
+// PALMS: tapered polygon trunk + drooping fronds.
+// Same palm style as the original v0.7. Each tree is a 5-sided polygon
+// tube for the trunk (tapered + slight lean and bend so it does not look
+// like a stiff pole), and the crown is a handful of wide triangle strip
+// fronds that droop on a parabolic curve like real leaves. Each palm uses
+// its own seeded randomness so the pool looks varied. Both a dark fill
+// and a green wire overlay are drawn together, matching the wireframe
+// look of the rest of the scene.
 
 // unlit near-black fill so the trunk reads as a hard silhouette without
-// paying for Phong lighting — which also had a habit of crashing the
-// AMD Renoir GPU driver under Brave when the shader ended up with odd
-// lighting input. The wireframe overlay gives the 3D shape anyway.
+// paying for Phong lighting. Phong also had a habit of crashing the AMD
+// Renoir GPU driver under Brave when the shader got odd lighting input.
+// The wireframe overlay still gives the 3D shape.
 const palmFillMat = new THREE.MeshBasicMaterial({
   color: 0x020108,
   side: THREE.DoubleSide,
   polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
 });
-// each palm builds its OWN LineBasicMaterial later, so we can give every
-// tree a slightly different hue and brighten them on beats independently
+// Each palm builds its OWN LineBasicMaterial later so every tree gets
+// a slightly different hue and can brighten on beats independently.
 
 // Builds the fill + wire geometry for one palm, using the passed-in rng so
 // every slot ends up with a slightly different trunk and frond layout.
@@ -371,24 +368,24 @@ function makePalmGeometry(rng) {
   const wireSeg = (ax, ay, az, bx, by, bz) =>
     wireVerts.push(ax, ay, az, bx, by, bz);
 
-  // kept smaller than before so a shrinking palm doesn't still block the
-  // camera when it's mid-sink, and so the fronds don't reach into the road
-  const trunkH   = 3.0 + rng() * 2.0;       // overall palm height
-  const lean     = (rng() - 0.5) * 0.4;     // small sideways lean of the crown
-  const bendZ    = (rng() - 0.5) * 0.3;     // small depth bend for variety
+  // kept smaller than before so a shrinking palm does not still block the
+  // camera when it is mid-sink, and so the fronds do not reach into the road
+  const trunkH      = 3.0 + rng() * 2.0;     // overall palm height
+  const lean        = (rng() - 0.5) * 0.4;   // small sideways lean of the crown
+  const bendZ       = (rng() - 0.5) * 0.3;   // small depth bend for variety
   const TRUNK_SEGS  = 10;
   const TRUNK_SIDES = 5;
   const trunkBaseR  = 0.1 + rng() * 0.06;
 
   // Trunk centerline: quadratic so the palm bends more near the top than
-  // the base, which is how real palms lean against the wind
+  // the base, which is how real palms lean against the wind.
   const centerline = [];
   for (let i = 0; i <= TRUNK_SEGS; i++) {
     const t = i / TRUNK_SEGS;
     centerline.push({ x: t * t * lean, y: t * trunkH, z: t * t * bendZ });
   }
 
-  // Trunk fill: tapered 5-sided tube, radius shrinks toward the top
+  // Trunk fill: tapered 5-sided tube, radius shrinks toward the top.
   const trunkFillBase = fillVerts.length / 3;
   for (let i = 0; i <= TRUNK_SEGS; i++) {
     const p = centerline[i];
@@ -415,7 +412,7 @@ function makePalmGeometry(rng) {
   }
 
   // Trunk wire: vertical edges all the way up + horizontal rings every
-  // other segment, which gives the trunk that "wireframe palm" look
+  // other segment for that "wireframe palm" look.
   for (let s = 0; s < TRUNK_SIDES; s++) {
     const angle = (s / TRUNK_SIDES) * Math.PI * 2;
     for (let i = 0; i < TRUNK_SEGS; i++) {
@@ -447,10 +444,10 @@ function makePalmGeometry(rng) {
   // Fronds: wide leaf strips radiating from the crown. Each frond points
   // in a direction around the trunk and droops on a parabolic curve so
   // the tip bows down, matching the "palm with heavy leaves" silhouette.
-  const crownX  = lean, crownZ = bendZ;
-  const numFronds = 6 + Math.floor(rng() * 3);
-  const frondLen  = 1.8 + rng() * 1.0;      // shorter so fronds don't stretch into the road
-  const frondW    = 0.35 + rng() * 0.25;
+  const crownX     = lean, crownZ = bendZ;
+  const numFronds  = 6 + Math.floor(rng() * 3);
+  const frondLen   = 1.8 + rng() * 1.0;     // shorter so fronds do not reach into the road
+  const frondW     = 0.35 + rng() * 0.25;
   const FROND_SEGS = 8;
 
   for (let f = 0; f < numFronds; f++) {
@@ -517,7 +514,7 @@ function makePalmGeometry(rng) {
   const fillGeo = new THREE.BufferGeometry();
   fillGeo.setAttribute('position', new THREE.Float32BufferAttribute(fillVerts, 3));
   fillGeo.setIndex(fillIndices);
-  // no computeVertexNormals — MeshBasicMaterial doesn't need them
+  // no computeVertexNormals, MeshBasicMaterial does not need them
 
   const wireGeo = new THREE.BufferGeometry();
   wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wireVerts, 3));
@@ -525,22 +522,22 @@ function makePalmGeometry(rng) {
   return { fillGeo, wireGeo };
 }
 
-const POOL_PALMS = 6;   // per side, so 12 palms total — fewer than before so the row isn't crowded
+const POOL_PALMS = 6;   // per side, so 12 palms total. Fewer than before so the row is not crowded.
 const palms = [];
 
-// window of sceneAlpha each palm has to grow in. with STAGGER_MAX=0.5 a palm
+// window of sceneAlpha each palm has to grow in. With STAGGER_MAX=0.5 a palm
 // whose staggerDelay is 0 grows during alpha 0..0.5, while a palm with
-// staggerDelay 0.5 grows during alpha 0.5..1 — so they don't all pop at once.
+// staggerDelay 0.5 grows during alpha 0.5..1, so they do not all pop at once.
 const PALM_STAGGER_MAX = 0.5;
 
-// synthwave palette — kazda palma si vybere jednu barvu. range je siroky
-// (zelena → ruzova) tak aby byla rada vizualne pestra, ale vsechny hues
-// jsou v synthwave stylu, ne napr. hnede nebo zlute
+// synthwave palette. Each palm picks one colour. Range is wide (green to
+// pink) so the row looks varied, but every hue is on the synthwave side,
+// not e.g. brown or yellow.
 const PALM_HUES = [
-  0.33,   // zelena
-  0.48,   // tyrkysova / cyan
-  0.72,   // modro-fialova
-  0.82,   // fialova / violet
+  0.33,   // green
+  0.48,   // turquoise / cyan
+  0.72,   // blue-violet
+  0.82,   // violet
   0.90,   // magenta
   0.96,   // hot pink
 ];
@@ -550,19 +547,19 @@ for (let slot = 0; slot < POOL_PALMS; slot++) {
     // different seed per slot+side so no two palms look identical
     const rng = seededRand(slot * 777 + (side < 0 ? 100 : 600));
     const { fillGeo, wireGeo } = makePalmGeometry(rng);
-    // safe zone: posunute vic ke stredu (puvodne 0.35-0.50, ted 0.28-0.41)
-    // po klubovem testu, kde nam palmy mizely za krajem CRT TVek pres
-    // overscan + Resolume scaling. road half-width je 3.25 a fronds sahaji
-    // ~2.8 dovnitr, takze pri 0.28 je innermost frond jeste az 0.28*23-2.8
-    // = ~3.6 od stredu, takze cestu jeste neprekryje.
+    // safe zone: pushed closer to the centre (was 0.35-0.50, now 0.28-0.41)
+    // after the club test, where palms got cut off behind the CRT TVs
+    // because of overscan + Resolume scaling. Road half-width is 3.25 and
+    // fronds reach ~2.8 inwards, so at 0.28 the innermost frond ends up
+    // 0.28*23 - 2.8 = ~3.6 from the centre and still does not cover the road.
     const xFrac = 0.28 + rng() * 0.13;
-    // per-palm growth offset used in updatePalms — random so palms come in
-    // and sink out in a scattered order, not in a neat slot sequence
+    // per-palm growth offset used in updatePalms. Random so palms come in
+    // and sink out in a scattered order, not a neat slot sequence.
     const staggerDelay = rng() * PALM_STAGGER_MAX;
-    // own material + its own hue/phase so every palm looks and moves a bit
-    // differently. hue is picked from the synthwave palette above.
-    const hueBase    = PALM_HUES[Math.floor(rng() * PALM_HUES.length)];
-    const swayPhase  = rng() * Math.PI * 2;
+    // own material + own hue/phase so every palm looks and moves a bit
+    // differently. Hue is picked from the synthwave palette above.
+    const hueBase   = PALM_HUES[Math.floor(rng() * PALM_HUES.length)];
+    const swayPhase = rng() * Math.PI * 2;
     const wireMat = new THREE.LineBasicMaterial({
       color: new THREE.Color().setHSL(hueBase, 0.85, 0.35),
     });
@@ -582,15 +579,16 @@ function updatePalms(dt, time, intensity) {
   const dz = SCROLL_SPEED * (GRID_D / (ROWS - 1)) * dt;
   // width of the sub-window a single palm grows in, once its delay kicks in
   const palmWindow = 1 - PALM_STAGGER_MAX;
-  // sway = highs (vitr), bassPulse = bass (kop). intensity skaluje obe.
-  // pouzivam longBass/longHigh (pomala EMA), smoothBass/High delaly trhave
-  // skakani jako enderman.
-  const swayAmp = 0.05 + longHigh * 0.25 * intensity;
-  const bassPulse = 1.0 + longBass * 0.25 * intensity;
-  // jas s beatem, sytost s major/minor (dur=zive, moll=pastelove).
-  // kazda palma ma vlastni hueBase offset, smoothKeyHue je posune spolecne.
-  const baseL = 0.28 + smoothBeat * 0.28;
-  const saturation = 0.5 + smoothMajor * 0.4;
+  // sway = highs (wind), bassPulse = bass (kick). Intensity scales both.
+  // We use longBass/longHigh (slow EMA). The fast smoothBass/High caused
+  // jerky enderman-like jumps.
+  const swayAmp   = 0.05 + longHigh * 0.25 * intensity;
+  const bassPulse = 1.0  + longBass * 0.25 * intensity;
+  // brightness with the beat, saturation with major/minor (major = vivid,
+  // minor = pastel). Each palm has its own hueBase offset, smoothKeyHue
+  // shifts them all together.
+  const baseL      = 0.28 + smoothBeat * 0.28;
+  const saturation = 0.5  + smoothMajor * 0.4;
   for (const p of palms) {
     if (!p.active) continue;
 
@@ -625,14 +623,14 @@ function updatePalms(dt, time, intensity) {
   }
 }
 
-// ── SCENERY AUTO-CYCLE with grow-from-ground transitions ──────────────────
-// Cycle through mountains → city → palms. Each mode holds for SCENE_HOLD sec,
-// then does a two-phase transition: FADE_OUT (current scene shrinks to flat),
-// then FADE_IN (next scene grows up from flat all at once). The shared
-// sceneAlpha value [0..1] is what actually drives the shrinking/growing —
+// SCENERY AUTO-CYCLE with grow-from-ground transitions.
+// Cycle through mountains -> city -> palms. Each mode holds for SCENE_HOLD
+// seconds, then does a two-phase transition: FADE_OUT (current scene
+// shrinks to flat), then FADE_IN (next scene grows up from flat all at
+// once). The shared sceneAlpha value [0..1] drives the shrinking/growing,
 // terrain height and prop y-scale are both multiplied by it.
 // Props are placed statically across the visible range on scene start and
-// don't scroll, so no more "one by one" pop-ins from the horizon.
+// do not scroll, so no more "one by one" pop-ins from the horizon.
 const SCENERY_MODES  = ['mountains', 'city', 'palms'];
 const SCENE_HOLD_SEC = 18;
 const FADE_OUT_SEC   = 2.0;
@@ -709,7 +707,7 @@ fgScene.add(new THREE.LineSegments(
 ));
 
 function updateGeometry(alpha) {
-  // intensity skaluje vysku hor. fallback 1.0 pro standalone load.
+  // intensity scales mountain height. Fallback 1.0 for standalone load.
   const intensity = (window.parent && window.parent.sharedParams)
     ? window.parent.sharedParams.intensity : 1.0;
   for (let r = 0; r < ROWS; r++) {
@@ -733,7 +731,7 @@ function updateGeometry(alpha) {
       const fade = 1 - zFrac * 0.45;
 
       const wallAmb  = vm * 0.5;
-      const floorAmb = (1 - vm) * 0.65;   
+      const floorAmb = (1 - vm) * 0.65;
       const glow = Math.min(h + wallAmb + floorAmb, 1.0);
 
       const cr = 0.15 * glow;
@@ -747,7 +745,7 @@ function updateGeometry(alpha) {
   }
   posAttr.needsUpdate                     = true;
   terrainGeo.attributes.color.needsUpdate = true;
-  fillGeo.computeVertexNormals();  
+  fillGeo.computeVertexNormals();
 }
 
 const FFT_BIN_LO = 4;
@@ -764,12 +762,12 @@ const currentRow = new Float32Array(COLS);
 
 // this module runs inside an iframe; the audio pipeline is already running
 // in the parent page (v1.0/app.js). We share the AudioAnalyzer instance via
-// window.parent.* — works because the iframe is same-origin.
+// window.parent.*, works because the iframe is same-origin.
 const analyzer   = window.parent.sharedAudio;
 let audioStarted = !!analyzer;
 if (analyzer) {
-  // onBeat triggne smoothBeat (rychly, slunce a silnice flashnou). decay
-  // dela animate() loop.
+  // onBeat triggers smoothBeat (fast, sun and road flash). The decay is
+  // handled by the animate() loop.
   analyzer.onBeat = () => { smoothBeat = 1; };
 }
 
@@ -784,8 +782,9 @@ function readFFT() {
   const raw = analyzer.getFFT();
   if (!raw) return;
 
-  // sensitivity slider taky boostuje hory (jsou to FFT biny, takze nahuleny
-  // sens fakt udela hory vetsi). default 1.0, fallback kdyz parent nesdili.
+  // sensitivity slider also boosts the mountains (these are FFT bins, so
+  // higher sens really does make taller hills). Default 1.0, fallback when
+  // the parent does not share params.
   const sens = (window.parent && window.parent.sharedParams)
     ? window.parent.sharedParams.sensitivity : 1.0;
 
@@ -819,15 +818,15 @@ function scrollTerrain() {
   heightBuf.set(currentRow, (ROWS - 1) * COLS);
 }
 
-// ── Render loop ───────────────────────────────────────────────────────────────
+// Render loop
 let smoothBeat = 0;
 let smoothBass = 0;
 let smoothHigh = 0;
 
-// pomale envelopy ciste pro baraky - aby mesto dychalo a neflikovalo.
-// rychly smoothBeat predtim na barakach vypadal spis jako lag.
-let longBass  = 0;
-let longHigh  = 0;
+// slow envelopes only for the buildings, so the city breathes instead of
+// flickering. The fast smoothBeat looked more like lag on the buildings.
+let longBass = 0;
+let longHigh = 0;
 
 let scrollPos  = 0;
 let roadScroll = 0;   // road scroll offset, sent to the road shader
@@ -836,12 +835,12 @@ let prevTime   = performance.now();
 function animate() {
   requestAnimationFrame(animate);
 
-  const now   = performance.now();
-  const dt    = Math.min((now - prevTime) / 1000, 0.05); 
-  prevTime    = now;
+  const now = performance.now();
+  const dt  = Math.min((now - prevTime) / 1000, 0.05);
+  prevTime  = now;
 
-  // gradual terrain decay whenever we're not in mountains mode. runs before
-  // readFFT so fresh samples don't get decayed on the same frame they land.
+  // gradual terrain decay whenever we are not in mountains mode. Runs before
+  // readFFT so fresh samples do not get decayed on the same frame they land.
   if (!terrainActive) {
     const decay = Math.exp(-2.5 * dt);
     for (let i = 0; i < heightBuf.length; i++) heightBuf[i] *= decay;
@@ -854,7 +853,7 @@ function animate() {
   roadScroll += dz; // match road scroll speed to terrain scroll
 
   while (scrollPos >= 1) {
-    scrollTerrain();   
+    scrollTerrain();
     scrollPos -= 1;
   }
 
@@ -864,23 +863,23 @@ function animate() {
   const params = (window.parent && window.parent.sharedParams) || { sensitivity: 1, responsiveness: 0.25, intensity: 1 };
 
   const f        = audioStarted ? analyzer.getFeatures() : null;
-  // sensitivity nasobi bass/high pred EMA. clamp 2.0 aby sens nad 1.0 mela
-  // jeste rezervu nahoru (drive byl clamp 1.0 a slider byl pak prakticky mrtvy).
+  // sensitivity multiplies bass/high before EMA. Clamp 2.0 leaves headroom
+  // above 1.0 (with the old clamp at 1.0 the slider was basically dead).
   const bassNorm = f ? Math.min(f.bass / 255 * params.sensitivity, 2.0) : 0;
   const highNorm = f ? Math.min(f.high / 255 * params.sensitivity, 2.0) : 0;
 
   if (audioStarted && f) {
-    // responsiveness ide primo na alpha EMA, clamp 0.02..0.95.
+    // responsiveness goes straight to the EMA alpha, clamped to 0.02..0.95.
     const smoothAlpha = Math.max(0.02, Math.min(0.95, params.responsiveness));
-    // beat decay take s responsiveness. floor 0.02 aby se beaty na nizkym
-    // slideru nenakupily na konstantni 1.
+    // beat decay also follows responsiveness. Floor 0.02 so beats do not
+    // pile up to a constant 1 at very low slider values.
     const beatDecay = Math.max(0.02, params.responsiveness * 0.3);
     smoothBeat += (0 - smoothBeat) * beatDecay;
     smoothBass += (bassNorm - smoothBass) * smoothAlpha;
     smoothHigh += (highNorm - smoothHigh) * smoothAlpha;
 
-    // long envelopes (~0.5s casova konstanta) jen pro baraky, at mesto
-    // pomalu dycha a slunce/silnice porad flashnou na rychly beat
+    // long envelopes (~0.5s time constant) only for the buildings, so the
+    // city breathes slowly while the sun/road still flash on each beat.
     longBass += (bassNorm - longBass) * 0.04;
     longHigh += (highNorm - longHigh) * 0.04;
 
@@ -907,8 +906,9 @@ function animate() {
     buildingFillMat.uniforms.uHigh.value = smoothHigh;
     buildingFillMat.uniforms.uKeyHue.value = smoothKeyHue;
 
-    // building outlines drzi konstantni jas. drive pulzovaly s intensity ale
-    // splyvalo to s pulzujicim sluncem. ted intensity zije na vysce baraku.
+    // building outlines stay at constant brightness. They used to pulse
+    // with intensity but it blended with the pulsing sun. Intensity now
+    // lives on the building height instead.
     buildingLineMat.color.setHSL(smoothKeyHue, 1.0, 0.4);
 
     sunLight.intensity = 1.2 + smoothBeat * 0.8 * params.intensity;
@@ -919,11 +919,12 @@ function animate() {
   roadMat.uniforms.uKeyHue.value = smoothKeyHue;
 
   // scenery phase machine: three phases drive sceneAlpha between 0 and 1.
-  //   'hold' — scene full strength, count down to next transition
-  //   'out'  — current scene shrinks (sceneAlpha 1 → 0), then we swap mode
-  //   'in'   — new scene grows out of the ground (sceneAlpha 0 → 1)
-  // user muze pres dropdown zvolit konkretni scenu misto auto cyklu. Kdyz
-  // zvoli jinou nez aktualni, transition spusti hned bez ohledu na timer.
+  //   'hold' = scene at full strength, counting down to the next transition
+  //   'out'  = current scene shrinks (sceneAlpha 1 -> 0), then we swap mode
+  //   'in'   = new scene grows out of the ground (sceneAlpha 0 -> 1)
+  // The user can pick a specific scene from the dropdown instead of auto
+  // cycle. When they pick something different from the current mode the
+  // transition fires right away regardless of the hold timer.
   const sceneryOverride = (params.scenery && params.scenery !== 'auto') ? params.scenery : null;
   phaseTimer += dt;
   if (sceneryPhase === 'hold') {
@@ -939,7 +940,7 @@ function animate() {
     const tOut = Math.min(phaseTimer / FADE_OUT_SEC, 1);
     sceneAlpha = 1 - tOut;
     if (tOut >= 1) {
-      // scene flat - swap mode (override wins over auto cycle), then grow.
+      // scene flat. Swap mode (override wins over auto cycle), then grow.
       const nextIndex = sceneryOverride
         ? SCENERY_MODES.indexOf(sceneryOverride)
         : (sceneryIndex + 1) % SCENERY_MODES.length;
@@ -958,19 +959,19 @@ function animate() {
     }
   }
 
-  // terrain only uses sceneAlpha while mountains mode is active — other
-  // modes keep terrainScale at 0 so the ground stays flat underneath them
+  // terrain only uses sceneAlpha while mountains mode is active. Other
+  // modes keep terrainScale at 0 so the ground stays flat underneath them.
   terrainScale = (currentMode === 'mountains') ? sceneAlpha : 0;
 
-  // props scroll continuously — per-prop zAlpha handles the grow/shrink as
-  // each one enters from the horizon and leaves at the camera side, while
-  // sceneAlpha handles the scenery-wide transitions on top of that
+  // props scroll continuously. Per-prop zAlpha handles the grow/shrink as
+  // each one enters from the horizon and leaves on the camera side, while
+  // sceneAlpha handles the scenery-wide transitions on top of that.
   updateCityBuildings(dt, longBass, longHigh, params.intensity);
   updatePalms(dt, now / 1000, params.intensity);
 
   bgMat.uniforms.uTime.value  += dt;
-  // uBeat necham bez intensity - sluncni zaklad uz scaluju pres uIntensity,
-  // jinak by se efekt na uniformu sectl dvakrat.
+  // uBeat stays raw without intensity. The sun base already scales through
+  // uIntensity, otherwise the effect would stack twice on the uniform.
   bgMat.uniforms.uBeat.value      = smoothBeat;
   bgMat.uniforms.uIntensity.value = params.intensity;
 
@@ -980,15 +981,15 @@ function animate() {
   renderer.render(fgScene, fgCam);
 }
 
-// Debug HUD used to live in the standalone v0.7 — now it's drawn by the parent
-// (v1.0/app.js) which reads features directly from window.parent.sharedAudio.
-// So this module doesn't render its own HUD anymore.
+// Debug HUD used to live in the standalone v0.7. It is now drawn by the
+// parent (v1.0/app.js) which reads features directly from
+// window.parent.sharedAudio. This module no longer renders its own HUD.
 
 for (let i = 0; i < COLS * ROWS; i++) {
   heightBuf[i] = 0.15;
 }
 
-updateGeometry(0);  
+updateGeometry(0);
 animate();
 
 const BASE_ASPECT = 16 / 9;
@@ -996,8 +997,9 @@ const BASE_GRID_W = 46;
 
 window.addEventListener('resize', () => {
   const w = window.innerWidth, h = window.innerHeight;
-  // setSize(..., false) nesaha na CSS, jen meni drawingbuffer — CSS je
-  // stale 100vw/100vh ze setupu vys, takze canvas vyplnuje cele okno
+  // setSize(..., false) does not touch CSS, only changes the drawing buffer.
+  // CSS stays at 100vw/100vh from the setup above so the canvas still fills
+  // the whole window.
   const buffer = computeBufferSize();
   renderer.setSize(buffer.width, buffer.height, false);
 
@@ -1015,7 +1017,7 @@ window.dispatchEvent(new Event('resize'));
 
 })().catch((err) => {
   console.error('retro module failed to start:', err);
-  // bubble up to parent so user sees the WebGL/AMD-decode hint overlay
+  // bubble up to the parent so the user sees the WebGL/AMD-decode hint overlay
   if (window.parent && typeof window.parent.showLoadError === 'function') {
     window.parent.showLoadError(err && err.message ? err.message : String(err));
   }

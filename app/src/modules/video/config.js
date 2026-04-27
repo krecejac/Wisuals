@@ -1,7 +1,7 @@
-// Konfigurace Video Reactive modulu - jen data, zadna logika.
-// Dal jsem to sem aby main.js byl kratsi a bylo jasne "tohle je nastaveni"
-// vs "tohle je kod". Kdyz menim co hrat / v jakem poradi / jake shadery,
-// stacim sahnout sem.
+// Video Reactive module config. Just data, no logic.
+// Moved here so main.js is shorter and it is clear what is "settings" vs
+// what is "code". When I want to change what plays, in what order or which
+// shaders, I only touch this file.
 
 export const CLIP_PATHS = [
   'clips/clip_01_clouds.mp4',
@@ -16,25 +16,25 @@ export const CLIP_PATHS = [
   'clips/clip_10_steamboat.mp4',
 ];
 
-// beat-synced switching: po MIN_CLIP_MS cekame na nejblizsi beat. Kdyz
-// beat nedorazi do MAX_CLIP_MS, prepneme natvrdo (fallback pro ticho).
+// Beat-synced switching: after MIN_CLIP_MS we wait for the next beat. If
+// no beat arrives by MAX_CLIP_MS we switch anyway (silence fallback).
 export const MIN_CLIP_MS   = 12000;
 export const MAX_CLIP_MS   = 18000;
-export const TRANSITION_MS = 800;   // delka crossfade mezi klipy
+export const TRANSITION_MS = 800;   // length of the crossfade between clips
 
-// cap pro velikost render bufferu - na 4K projektoru se backbuffer zastavi
-// na 1920x1080 a browser to pak GPU upscalne. Jinak by to slapalo pomalu.
+// Render buffer size cap. On a 4K projector the backbuffer stops at
+// 1920x1080 and the browser GPU upscales to screen. Otherwise it would crawl.
 export const MAX_BUFFER_WIDTH  = 1920;
 export const MAX_BUFFER_HEIGHT = 1080;
 
-// ring buffer pro tempo_scrub shader - drzime N downsamplovanych framu
-// videa, shader si pak sahne "zpetne v case" a obraz tanci.
+// Ring buffer for the tempo_scrub shader. We keep N downsampled video
+// frames, then the shader reaches back in time and the image dances.
 export const RING_SIZE = 24;
 export const RING_W    = 480;
 export const RING_H    = 270;
 
-// --- SHADER SOUBORY ---
-// Vsechny glsl se stahnou naraz pres fetch() pri startu.
+// SHADER FILES.
+// All glsl files are fetched at startup in parallel.
 export const SHADER_FILES = {
   vertex:          '../../shaders/video/vertex.glsl',
   copy:            '../../shaders/video/copy.glsl',
@@ -54,8 +54,8 @@ export const SHADER_FILES = {
   bulge:           '../../shaders/video/bulge.glsl',
 };
 
-// Poradi v tomhle poli urcuje indexy pouzite v CLIP_TO_SHADER.
-// "name" musi sedet s klicem v SHADER_FILES.
+// The order in this array determines the indices used in CLIP_TO_SHADER.
+// "name" must match the key in SHADER_FILES.
 export const SHADER_VARIANTS = [
   { name: 'pixelation'      },  // 0
   { name: 'scanlines'       },  // 1
@@ -63,31 +63,31 @@ export const SHADER_VARIANTS = [
   { name: 'posterize'       },  // 3
   { name: 'colorshift'      },  // 4
   { name: 'tempo_scrub'     },  // 5
-  { name: 'feedback_trails' },  // 6 - echoes / motion trails
-  { name: 'glitch'          },  // 7 - broken tv / band shift
-  { name: 'edge'            },  // 8 - sobel line art
-  { name: 'datamosh'        },  // 9 - noise-based smear
-  { name: 'halftone'        },  // 10 - comic dot pattern
-  { name: 'barrel'          },  // 11 - fisheye / CRT warp
-  { name: 'bulge'           },  // 12 - local lens bulge
+  { name: 'feedback_trails' },  // 6, echoes / motion trails
+  { name: 'glitch'          },  // 7, broken tv / band shift
+  { name: 'edge'            },  // 8, sobel line art
+  { name: 'datamosh'        },  // 9, noise-based smear
+  { name: 'halftone'        },  // 10, comic dot pattern
+  { name: 'barrel'          },  // 11, fisheye / CRT warp
+  { name: 'bulge'           },  // 12, local lens bulge
 ];
 
-// Klip -> POOL dvojic shaderu. Kazdy klip ma pole schvalenych dvojic
-// (primary, secondary), pri prepnuti na klip se jedna vybere random.
-// Prvni entry [0] je "opener" - pouzije se pri startu aplikace, takze
-// vizitka klipu 1 je ta ktera mi prijde nejvic wow.
-// Klip projde primary, pak secondary nad jeho vystupem (stack).
-// Secondary = null znaci "jen primary".
+// Clip -> POOL of shader pairs. Each clip has a list of approved pairs
+// (primary, secondary). When we switch to a clip we pick one random pair.
+// The first entry [0] is the "opener", used at app start, so clip 1's
+// opener is the pair I think looks the most wow.
+// The clip goes through primary, then secondary on top of its output (stack).
+// Secondary = null means "primary only".
 export const CLIP_TO_SHADER = [
-  // clip_01 clouds - muj vyber. Edge chain je na mraky univerzalni,
-  // feedback_trails -> colorshift je nejsilnejsi otevirak.
+  // clip_01 clouds. My pick. The edge chain works on clouds in general,
+  // feedback_trails -> colorshift is the strongest opener.
   [
     { primary: 6,  secondary: 4 },   // feedback_trails -> colorshift (OPENER)
     { primary: 8,  secondary: 6 },   // edge -> feedback_trails
     { primary: 6,  secondary: 8 },   // feedback_trails -> edge
     { primary: 5,  secondary: 4 },   // tempo_scrub -> colorshift
     { primary: 6,  secondary: 3 },   // feedback_trails -> posterize
-    // edge -> X (vse krome halftone, kaleidoscope - oboje rozbiji line art)
+    // edge -> X (all except halftone, kaleidoscope, both break line art)
     { primary: 8,  secondary: 0 },   // edge -> pixelation
     { primary: 8,  secondary: 1 },   // edge -> scanlines
     { primary: 8,  secondary: 3 },   // edge -> posterize
@@ -96,7 +96,7 @@ export const CLIP_TO_SHADER = [
     { primary: 8,  secondary: 9 },   // edge -> datamosh
     { primary: 8,  secondary: 11 },  // edge -> barrel
     { primary: 8,  secondary: 12 },  // edge -> bulge
-    // X -> edge (vse krome halftone, scanlines, kaleidoscope)
+    // X -> edge (all except halftone, scanlines, kaleidoscope)
     { primary: 0,  secondary: 8 },   // pixelation -> edge
     { primary: 3,  secondary: 8 },   // posterize -> edge
     { primary: 4,  secondary: 8 },   // colorshift -> edge
@@ -106,10 +106,8 @@ export const CLIP_TO_SHADER = [
     { primary: 11, secondary: 8 },   // barrel -> edge
     { primary: 12, secondary: 8 },   // bulge -> edge
   ],
-  // clip_02..10: zatim single entry (nevybrano). Az rekne co se mu libi,
-  // doplnime dalsi kombinace do poolu.
-  // clip_02 ink (drops) - posterize -> edge je TOP kombinace, bere se jako opener
-  // kdyz appka na tento klip prepne.
+  // clip_02 ink (drops). posterize -> edge is the TOP combo and is used
+  // as the opener when the app switches to this clip.
   [
     { primary: 3,  secondary: 8 },   // posterize -> edge (TOP)
     { primary: 2,  secondary: 4 },   // kaleidoscope -> colorshift
@@ -122,7 +120,7 @@ export const CLIP_TO_SHADER = [
     { primary: 5,  secondary: 4 },   // tempo_scrub -> colorshift
     { primary: 6,  secondary: 4 },   // feedback_trails -> colorshift
   ],
-  // clip_03 lines - glitch -> edge je top, bere se jako opener
+  // clip_03 lines. glitch -> edge is the top, used as the opener.
   [
     { primary: 7,  secondary: 8 },   // glitch -> edge (TOP)
     { primary: 8,  secondary: 9 },   // edge -> datamosh
@@ -132,8 +130,8 @@ export const CLIP_TO_SHADER = [
     { primary: 5,  secondary: 8 },   // tempo_scrub -> edge
     { primary: 6,  secondary: 11 },  // feedback_trails -> barrel
   ],
-  // clip_04 mandelbrot - edge -> colorshift je top, bere se jako opener.
-  // "double colorshift" = stejny shader dvakrat za sebou (2x hue shift).
+  // clip_04 mandelbrot. edge -> colorshift is the top, used as the opener.
+  // "double colorshift" = same shader twice in a row (2x hue shift).
   [
     { primary: 8,  secondary: 4 },   // edge -> colorshift (TOP)
     { primary: 2,  secondary: 4 },   // kaleidoscope -> colorshift
@@ -143,7 +141,7 @@ export const CLIP_TO_SHADER = [
     { primary: 6,  secondary: 3 },   // feedback_trails -> posterize
     { primary: 6,  secondary: 4 },   // feedback_trails -> colorshift
   ],
-  // clip_05 sea - bez TOP, takze jako opener beru prvni z jeho seznamu
+  // clip_05 sea. No clear TOP, so the first entry in the list serves as the opener.
   [
     { primary: 3,  secondary: 4 },   // posterize -> colorshift (opener)
     { primary: 4,  secondary: 4 },   // colorshift -> colorshift (double)
@@ -156,7 +154,7 @@ export const CLIP_TO_SHADER = [
     { primary: 8,  secondary: 6 },   // edge -> feedback_trails
     { primary: 8,  secondary: 2 },   // edge -> kaleidoscope
   ],
-  // clip_06 timelapse - tempo_scrub -> posterize je top, bere se jako opener
+  // clip_06 timelapse. tempo_scrub -> posterize is the top, used as the opener.
   [
     { primary: 5,  secondary: 3 },   // tempo_scrub -> posterize (TOP)
     { primary: 3,  secondary: 4 },   // posterize -> colorshift
@@ -169,8 +167,8 @@ export const CLIP_TO_SHADER = [
     { primary: 2,  secondary: 2 },   // kaleidoscope -> kaleidoscope (double)
     { primary: 6,  secondary: 9 },   // feedback_trails -> datamosh
   ],
-  // cartoony: halftone = dotted comic, barrel = stara CRT tv, bulge = grimasa
-  // clip_07 bettyboop - tempo_scrub -> colorshift je top (stejne jako klip 8)
+  // Cartoony palette: halftone = dotted comic, barrel = old CRT tv, bulge = grimace.
+  // clip_07 bettyboop. tempo_scrub -> colorshift is the top (same as clip 8).
   [
     { primary: 5,  secondary: 4 },   // tempo_scrub -> colorshift (TOP)
     { primary: 2,  secondary: 7 },   // kaleidoscope -> glitch
@@ -178,7 +176,7 @@ export const CLIP_TO_SHADER = [
     { primary: 11, secondary: 7 },   // barrel -> glitch
     { primary: 1,  secondary: 7 },   // scanlines -> glitch
   ],
-  // clip_08 felix - tempo_scrub -> colorshift je top, bere se jako opener
+  // clip_08 felix. tempo_scrub -> colorshift is the top, used as the opener.
   [
     { primary: 5,  secondary: 4 },   // tempo_scrub -> colorshift (TOP)
     { primary: 2,  secondary: 3 },   // kaleidoscope -> posterize
@@ -188,7 +186,7 @@ export const CLIP_TO_SHADER = [
     { primary: 3,  secondary: 0 },   // posterize -> pixelation
     { primary: 4,  secondary: 10 },  // colorshift -> halftone
   ],
-  // clip_09 superman - tempo_scrub -> scanlines je best, bere se jako opener
+  // clip_09 superman. tempo_scrub -> scanlines is the best, used as the opener.
   [
     { primary: 5,  secondary: 1 },   // tempo_scrub -> scanlines (TOP)
     { primary: 3,  secondary: 6 },   // posterize -> feedback_trails
@@ -197,8 +195,9 @@ export const CLIP_TO_SHADER = [
     { primary: 4,  secondary: 6 },   // colorshift -> feedback_trails
     { primary: 8,  secondary: 6 },   // edge -> feedback_trails
   ],
-  // clip_10 steamboat willie - dve kombinace oznacil jako best, jako opener beru
-  // prvni z nich (tempo_scrub -> posterize), druhy best (feedback -> edge) dam hned pod nej
+  // clip_10 steamboat willie. Two combos marked as best. The first one
+  // (tempo_scrub -> posterize) is the opener, the second best (feedback ->
+  // edge) sits right below it.
   [
     { primary: 5,  secondary: 3 },   // tempo_scrub -> posterize (TOP)
     { primary: 6,  secondary: 8 },   // feedback_trails -> edge (TOP)

@@ -1,17 +1,18 @@
-// Render pipeline - obalka kolem Three.js WebGLRendereru. Drzi render
-// targety a materialy, a exponuje par metod co main loop zavola v poradi:
+// Render pipeline. Wrapper around Three.js WebGLRenderer. Holds render
+// targets and materials, and exposes a few methods the main loop calls
+// in this order:
 //
 //   1. renderEffectChain(primary, secondary, src, destTarget, audio, time)
 //      -> primary shader [-> targetPre -> secondary shader] -> destTarget
 //   2. composite(mixValue)
-//      -> mix targetA + targetB podle uMix -> targetC
+//      -> mix targetA + targetB by uMix -> targetC
 //   3. renderPolish(src, audio, events, time)
-//      -> vignette + zoom + grain + event uniforms -> obrazovka
+//      -> vignette + zoom + grain + event uniforms -> screen
 //   4. snapshotHistory()
-//      -> zkopiruje targetC do targetHistory pro feedback_trails v dalsim framu
+//      -> copy targetC into targetHistory for feedback_trails next frame
 //
-// Jeden sdilenty fullscreen quad (PlaneGeometry 2x2 v orto kamere) se pouziva
-// pro vsechny passy - jen se mu vzdycky nastavi jiny material.
+// One shared fullscreen quad (PlaneGeometry 2x2 in an ortho camera) is
+// used for all passes, only the material gets swapped each pass.
 
 import * as THREE from 'three';
 import { SHADER_VARIANTS } from './config.js';
@@ -24,7 +25,7 @@ export class RenderPipeline {
     this.quadMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
     this.scene.add(this.quadMesh);
 
-    // 5 render targetu - popis viz hlavicka souboru
+    // 5 render targets, see the file header for the role of each
     this.targetA       = this.createTarget(bufferSize);
     this.targetB       = this.createTarget(bufferSize);
     this.targetC       = this.createTarget(bufferSize);
@@ -33,8 +34,8 @@ export class RenderPipeline {
 
     const resolution = new THREE.Vector3(bufferSize.width, bufferSize.height, 1);
 
-    // jeden material per shader variant - kompilujem vsechny upfront, aby
-    // pri prepnuti na jiny shader nebyl GLSL compile stall v hot paths
+    // one material per shader variant. Compile them all upfront so a
+    // shader switch does not stall on GLSL compile in a hot path.
     this.effectMaterials = SHADER_VARIANTS.map(variant => new THREE.RawShaderMaterial({
       vertexShader:   shaderSources.vertex,
       fragmentShader: shaderSources[variant.name],
@@ -47,18 +48,18 @@ export class RenderPipeline {
         uMid:           { value: 0 },
         uHigh:          { value: 0 },
         uClipTime:      { value: 0 },
-        // dalsi audio features - ne vsechny shadery je pouzivaji, ale nastavuju
-        // je globalne at mam jeden setEffectUniforms() a nemusim mit specialni
-        // cesty per-shader. Nepouzity uniform v shaderu se proste optimalizuje pryc.
-        uFlux:          { value: 0 },  // 0..1, transient energie (spectral flux)
-        uCentroid:      { value: 0 },  // 0..1, normalizovana "jasnost" zvuku
-        uRms:           { value: 0 },  // 0..1, prumerna hlasitost vsech pasem
+        // Extra audio features. Not every shader uses them, but we set
+        // them globally so we have a single setEffectUniforms() instead
+        // of per-shader paths. An unused uniform just gets optimised away.
+        uFlux:          { value: 0 },  // 0..1, transient energy (spectral flux)
+        uCentroid:      { value: 0 },  // 0..1, normalised "brightness" of sound
+        uRms:           { value: 0 },  // 0..1, average loudness across all bands
       },
     }));
 
-    // mixovaci pass - targetA + targetB podle uMix -> targetC.
-    // Pri uMix=0 je to cista kopie iChannel0 (pouzivame i pro snapshotHistory).
-    // uTransitionType vybira vzhled prechodu: 0=crossfade, 1=glitch, 2=luma wipe.
+    // Mix pass. targetA + targetB by uMix -> targetC.
+    // With uMix=0 it is a clean copy of iChannel0 (also used for snapshotHistory).
+    // uTransitionType picks the look: 0=crossfade, 1=glitch, 2=luma wipe.
     this.copyMaterial = new THREE.RawShaderMaterial({
       vertexShader:   shaderSources.vertex,
       fragmentShader: shaderSources.copy,
@@ -72,10 +73,11 @@ export class RenderPipeline {
       },
     });
 
-    // finalni polish - vignette, zoom pulse, aberration, grain, beat flash.
-    // uIntensity je staticky "razitko" od slideru - meni saturaci a hloubku
-    // vignette i kdyz hraje ticho, takze user vidi vizualni odezvu na slider
-    // ihned (audio-driven uniformy v shaderech zustavaji sve).
+    // Final polish: vignette, zoom pulse, aberration, grain, beat flash.
+    // uIntensity is the static "stamp" from the slider. It changes
+    // saturation and vignette depth even on silence so the user sees
+    // a visual change as soon as they move the slider (audio-driven
+    // uniforms inside other shaders keep doing their own thing).
     this.polishMaterial = new THREE.RawShaderMaterial({
       vertexShader:   shaderSources.vertex,
       fragmentShader: shaderSources.polish,
@@ -114,8 +116,8 @@ export class RenderPipeline {
     updateRes(this.polishMaterial);
   }
 
-  // mala interni pomocna - jeden render pass s danym materialem.
-  // target=null znamena vykreslit primo na obrazovku.
+  // small internal helper: one render pass with the given material.
+  // target=null means draw straight to the screen.
   drawPass(material, target) {
     this.quadMesh.material = material;
     this.renderer.setRenderTarget(target);
@@ -134,9 +136,9 @@ export class RenderPipeline {
     material.uniforms.uRms.value      = audio.rms;
   }
 
-  // primary -> destTarget, nebo primary -> targetPre -> secondary -> destTarget.
-  // targetPre je sdileny mezi current a next klipem v ramci framu (sekvencni
-  // pouziti, zadny konflikt).
+  // primary -> destTarget, or primary -> targetPre -> secondary -> destTarget.
+  // targetPre is shared between current and next clip within a single frame
+  // (sequential use, no conflict).
   renderEffectChain(primaryIdx, secondaryIdx, sourceTexture, destTarget, audio, clipTime) {
     const primaryMat = this.effectMaterials[primaryIdx];
     this.setEffectUniforms(primaryMat, sourceTexture, audio, clipTime);
@@ -172,8 +174,8 @@ export class RenderPipeline {
     this.drawPass(this.polishMaterial, null);
   }
 
-  // targetC se zkopiruje do targetHistory, aby feedback_trails shader
-  // v dalsim framu mohl cist minuly compositovany vystup z iChannel1.
+  // Copy targetC into targetHistory so the feedback_trails shader can read
+  // last frame's composited output via iChannel1 next frame.
   snapshotHistory() {
     this.copyMaterial.uniforms.iChannel0.value = this.targetC.texture;
     this.copyMaterial.uniforms.uMix.value      = 0;

@@ -12,17 +12,17 @@
   --fg-dim:     #9a8cc7;
   --fg-mute:    #5e507a;
 
-  /* magenta — primary action */
+  /* magenta, primary action */
   --accent:     #ff2e88;
   --accent-hi:  #ff70a8;
   --accent-dim: rgba(255, 46, 136, 0.18);
   --accent-deep:#cc1e6a;
 
-  /* cyan — section labels, accents */
+  /* cyan, section labels, accents */
   --cool:       #2bffd9;
   --cool-dim:   rgba(43, 255, 217, 0.25);
 
-  /* amber — warning */
+  /* amber, warning */
   --amber:      #ffb84d;
 
   /* borders */
@@ -30,7 +30,7 @@
   --border-hi:  rgba(241, 231, 255, 0.22);
   --border-em:  rgba(241, 231, 255, 0.4);
 
-  /* fonts — system only, no Google Fonts */
+  /* fonts, system only, no Google Fonts */
   --font-mono:  ui-monospace, "SFMono-Regular", Menlo, "Courier New", monospace;
   --font-body:  system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-ui:    var(--font-body);
@@ -274,7 +274,7 @@ kbd {
 }
 .btn2:hover { background: var(--accent-dim); }
 
-/* mic device picker (zobrazi se po povoleni mikrofonu) */
+/* mic device picker, shows up after the mic permission is granted */
 .mic-picker {
   display: flex;
   gap: 10px;
@@ -374,8 +374,8 @@ a:hover { text-decoration-color: var(--cool); }
   border-bottom: 1px solid var(--border);
   padding: 10px 16px;
   display: grid;
-  /* tri sloupce: levy + prava maji stejnou sirku, prostredek vyplnuje zbytek
-     a centruje slidery presne uprostred okna nezavisle na sirce vlevo/vpravo. */
+  /* three columns: left + right same width, middle fills the rest and
+     centres the sliders in the middle of the window regardless of side widths */
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 16px;
@@ -511,7 +511,7 @@ input[type="range"]::-moz-range-thumb {
   min-width: 32px;
 }
 
-/* ═══ shader picker (jen pro video modul) ══════════════════════════════════ */
+/* shader picker (video module only) */
 .shader-picker {
   display: flex;
   align-items: center;
@@ -536,7 +536,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .shader-select:hover   { border-color: var(--border-hi); }
 .shader-select:focus   { border-color: var(--accent); }
-/* fialovy highlight kdyz user zamkne slot (neni 'auto') - rozliseni od defaultu */
+/* purple highlight when user locks a slot (not 'auto') so it stands out from default */
 .shader-select.locked  { border-color: var(--accent); color: var(--accent-hi); }
 
 /* ═══ icon buttons ════════════════════════════════════════════════════════ */
@@ -568,7 +568,7 @@ input[type="range"]::-moz-range-thumb {
   padding: 6px 8px;
 }
 
-/* ═══ load error overlay (zobrazi se kdyz modul selze pri startu) ═════════ */
+/* load error overlay (shown when a module fails to start) */
 .load-error {
   position: fixed;
   inset: 0;
@@ -901,18 +901,16 @@ input[type="range"]::-moz-range-thumb {
   opacity: 0.4;
 }
 
-/* ═══════════════════════════════════════════════════════════════════════
-   NOVY LANDING (karty se zdroji zvuku) - prepis stareho synthwave designu
-   ═══════════════════════════════════════════════════════════════════════ */
+/* New landing (audio source cards). Replaces the old synthwave design. */
 
-/* landing uz neni jenom block, potrebujeme flex sloupec s footerem dole */
+/* landing is no longer just a block, need a flex column with footer at the bottom */
 #landing.view.active {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
 }
 
-/* horni lista - MV logo vlevo, velky glitch title vpravo */
+/* top strip: MV logo on the left, big glitch title on the right */
 .land-head {
   display: flex;
   justify-content: space-between;
@@ -939,7 +937,7 @@ input[type="range"]::-moz-range-thumb {
   font-size: 0.95rem;
   position: relative;
 }
-/* jednoduchy glitch shadow efekt ala vhs */
+/* simple glitch shadow effect, vhs feel */
 .glitch::before, .glitch::after {
   content: attr(data-text);
   position: absolute;
@@ -958,7 +956,7 @@ input[type="range"]::-moz-range-thumb {
   mix-blend-mode: screen;
 }
 
-/* hlavni obsah - karty a texty */
+/* main content: cards and text */
 #landing .wrap {
   max-width: 860px;
   margin: 0 auto;
@@ -966,7 +964,7 @@ input[type="range"]::-moz-range-thumb {
   flex: 1;
 }
 
-/* hero blok - velky nazev appky uprostred + podtitul. Lead nahoru pred warn */
+/* hero block: big app name in the middle + subtitle. Lead sits above warn. */
 .land-hero {
   text-align: center;
   padding: 40px 16px 28px;
@@ -990,7 +988,7 @@ input[type="range"]::-moz-range-thumb {
   margin: 0;
 }
 
-/* sekcni nadpisy - "01 Zdroj zvuku" a podobne */
+/* section headings like "01 Audio source" */
 .step-lbl {
   font-family: var(--font-mono);
   font-size: 0.95rem;
@@ -1004,7 +1002,7 @@ input[type="range"]::-moz-range-thumb {
   margin-right: 8px;
 }
 
-/* tohle prepise stary .section co byl jeste pro synthwave styl */
+/* this overrides the old .section that was used for the synthwave look */
 .section {
   font-family: var(--font-body);
   font-size: 1.15rem;
@@ -1054,7 +1052,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .ack input { accent-color: var(--accent); }
 
-/* ── karty se zdroji zvuku ─────────────────────────────────────────── */
+/* audio source cards */
 .src-card {
   display: grid;
   grid-template-columns: 40px 1fr auto;
@@ -1126,7 +1124,7 @@ input[type="range"]::-moz-range-thumb {
   font-size: 0.85em;
 }
 
-/* pravy sloupec karty - status + button pod sebou */
+/* right column of the card: status above the button */
 .src-side {
   display: flex;
   flex-direction: column;
@@ -1144,7 +1142,7 @@ input[type="range"]::-moz-range-thumb {
 .status-warn { color: var(--amber); }
 .status-ok   { color: var(--cool); }
 
-/* badge chipy - "doporuceno", "system audio" */
+/* badge chips: "recommended", "system audio" etc. */
 .badge {
   font-family: var(--font-mono);
   font-size: 0.7rem;
@@ -1178,7 +1176,7 @@ input[type="range"]::-moz-range-thumb {
   border: 1px solid #ff5566;
 }
 
-/* ── launch bar se spustit tlacitkem (hned pod kartami) ─────────────── */
+/* launch bar with the start button, sits right below the cards */
 .launch-bar {
   display: flex;
   flex-direction: column;

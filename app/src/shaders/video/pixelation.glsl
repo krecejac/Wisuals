@@ -1,7 +1,8 @@
-// Fragment shader - Pixelation
-// Snapuje UV na pravidelnou mrizku, takze misto plynuleho videa dostanem "lego" pixely.
-// Pocet pixelu na radku je od 300 (skoro plynule) po 60 (velmi hrube) podle uBass.
-// Cover mode aspect korekci ma kazdy shader kopii, je to par radku a GLSL nema includy.
+// Fragment shader: Pixelation.
+// Snap UV to a regular grid, so instead of smooth video we get "lego"
+// pixels. Pixels per row range from 300 (almost smooth) down to 60 (very
+// chunky) by uBass. Cover mode aspect correction is duplicated in every
+// shader, it is a few lines and GLSL has no includes.
 precision highp float;
 
 uniform vec3      iResolution;
@@ -18,7 +19,7 @@ void main() {
   vec2 uv = gl_FragCoord.xy / iResolution.xy;
   vec2 centered = uv - 0.5;
 
-  // COVER MODE - video vyplni obrazovku, preteky se orezou
+  // COVER MODE: video fills the screen, overflow gets cropped
   ivec2 videoSize = textureSize(iChannel0, 0);
   float videoAspect  = float(videoSize.x) / float(videoSize.y);
   float screenAspect = iResolution.x / iResolution.y;
@@ -29,15 +30,15 @@ void main() {
   }
   vec2 videoUv = centered + 0.5;
 
-  // pixelizace - snap UV na mrizku. Vic basu = min pixelu na radku = vetsi hrube bloky.
-  // horni strop "jemnosti" dycha v case (200-400) aby klip postupne
-  // prechazel z jemnyho rastru do drsnyho 8bit lookingu
+  // Pixelisation: snap UV to a grid. More bass = fewer pixels per row =
+  // chunkier blocks. The upper "fineness" cap breathes in time (200..400)
+  // so the clip slowly moves from a fine raster to a chunky 8-bit look.
   float pixelsMax = 200.0 + 200.0 * (0.5 + 0.5 * sin(uClipTime * 0.25));
   float pixelsPerRow = mix(pixelsMax, 60.0, uBass);
   vec2 snapped = floor(videoUv * pixelsPerRow) / pixelsPerRow;
 
   vec4 color = texture(iChannel0, snapped);
-  // highs (sykavky/cinely) rozsviti obraz - jednoducha multiplikace na konci
+  // Highs (sibilants/cymbals) brighten the image. Simple multiply at the end.
   color.rgb *= 1.0 + uHigh * 0.5;
   outColor = color;
 }

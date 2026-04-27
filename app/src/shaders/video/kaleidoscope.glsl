@@ -1,8 +1,9 @@
-// Fragment shader - Kaleidoscope
-// Prejde do polarnich souradnic, slozi uhel do N segmentu se zrcadlenim
-// a vrati se zpatky na kartezske. Vysledek je klasicka "kaleidoskopicka" symetrie.
-// Pocet segmentu je fixni (6), bass ridi uhel rotace cele scenery.
-// Na konci jeste udelame hue rotaci + sat boost, aby mandaly "pulzovaly barvou".
+// Fragment shader: Kaleidoscope.
+// Convert to polar coords, fold the angle into N mirrored segments, then
+// back to cartesian. The result is the classic kaleidoscope symmetry.
+// Segment count is dynamic (driven by uRms), bass drives the rotation
+// angle of the whole scene. At the end we do a hue rotation + sat boost
+// so the mandalas "pulse with colour".
 precision highp float;
 
 uniform vec3      iResolution;
@@ -12,16 +13,17 @@ uniform float     uBass;
 uniform float     uMid;
 uniform float     uHigh;
 uniform float     uClipTime;
-// rms = prumerna hlasitost (0..1). Ridi slozitost mandaly - ticho = malo
-// segmentu, hlasita pasaz = hodne. Drive jsem tu mel uArousal z MoodMapperu,
-// ale tenhle modul nepouziva mood. RMS dela zhruba podobnou vec ("kolik se
-// deje") jen bez harmonickeho/emocniho aspektu.
+// rms = average loudness (0..1). Drives the mandala complexity. Silence
+// = few segments, loud part = many. We used to have uArousal from the
+// MoodMapper here, but this module does not use mood. RMS does roughly
+// the same thing ("how much is going on") just without the harmonic /
+// emotional aspect.
 uniform float     uRms;
 
 out vec4 outColor;
 
-// HSV konverze - stejny recept jako v colorshift.glsl (GLSL nema includy
-// takze duplikuju, je to par radku)
+// HSV conversion. Same recipe as in colorshift.glsl. GLSL has no includes
+// so we duplicate, it is only a few lines.
 vec3 rgbToHsv(vec3 c) {
   vec4 K = vec4(0.0, -1.0/3.0, 2.0/3.0, -1.0);
   vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -50,30 +52,31 @@ void main() {
     centered.x *= screenAspect / videoAspect;
   }
 
-  // polar coords: uhel a vzdalenost od stredu
+  // polar coords: angle and distance from the centre
   float angle  = atan(centered.y, centered.x);
   float radius = length(centered);
 
-  // rotace celeho obrazku - bass + highs + rms, takze hlasita skladba
-  // ma rychlejsi rotaci uplne automaticky, bez nutnosti udero na rytmus
+  // Rotate the whole picture: bass + highs + rms, so a loud track rotates
+  // faster automatically without us having to chase the beat.
   angle += uBass * 2.0 + uHigh * 4.0 + uRms * 1.5;
 
-  // pocet segmentu - rms dava baseline (ticho 4-5, hlasita pasaz 8-10) a
-  // pomaly sin jeste trochu dychne. Round aby se nemenilo plynule mezi
-  // segmenty, jinak pri prechodu 6->7 to jenom blikne.
+  // Segment count: rms gives the baseline (silence 4..5, loud 8..10) and
+  // a slow sin breathes a bit more on top. round() so the count does not
+  // change continuously between segments, otherwise the 6->7 transition
+  // would just blink.
   float baseSegments = 4.0 + uRms * 5.0;
   float segments = round(baseSegments + 1.5 * sin(uClipTime * 0.2));
   float segmentAngle = 6.2831853 / segments;  // 2*PI / N
   angle = mod(angle, segmentAngle);
   angle = abs(angle - segmentAngle * 0.5);
 
-  // zpet na kartezske s puvodnim radiusem
+  // back to cartesian with the original radius
   vec2 folded = vec2(cos(angle), sin(angle)) * radius;
 
   vec4 color = texture(iChannel0, folded + 0.5);
 
-  // hue pulse - bas tahne odstin dokola, mid pridava sytost
-  // fract() drzi hue v [0,1], jinak by se to prelilo a vypadalo divne
+  // Hue pulse: bass moves the tint around, mid adds saturation.
+  // fract() keeps the hue in [0,1], otherwise it would wrap weirdly.
   vec3 hsv = rgbToHsv(color.rgb);
   hsv.x = fract(hsv.x + uBass * 0.5);
   hsv.y = clamp(hsv.y + uMid * 0.4, 0.0, 1.0);

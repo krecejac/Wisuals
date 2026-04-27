@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Modul 3 — Video Reactive</title>
+  <title>Module 3 - Video Reactive</title>
   <link rel="icon" href="data:,">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { background: #000; overflow: hidden; width: 100%; height: 100%; }
     canvas { display: block; }
-    /* loading hlaska - kdyz jeste nejedou shadery nebo video */
+    /* loading message, shown until shaders or video are ready */
     #status {
       position: fixed; bottom: 10px; left: 10px; z-index: 20;
       color: #888; font-family: monospace; font-size: 0.8rem;
@@ -28,7 +28,7 @@
 
 <div id="status">loading...</div>
 
-<!-- audio pipeline bezi v parentovi (v1.0/app.js), tady jen video texture + shader -->
+<!-- audio pipeline runs in the parent (v1.0/app.js), here only video texture + shader -->
 <script type="module" src="video_main.js"></script>
 </body>
 </html>

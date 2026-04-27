@@ -1,9 +1,9 @@
-// Fragment shader - Barrel distortion (fisheye)
-// Zkresli UV tak, aby obraz vypadal jako promitany pres bublu / stary CRT.
-// Body blize stredu zustavaji na miste, body dale od stredu jsou tazeny
-// jeste dal ven = "bulge" efekt. Opacny znamenko = "pinch" (obraz se vtahne
-// do stredu). Bass ridi silu zkresleni, beat by teoreticky moh prepnout
-// znamenko, ale zatim to nechavam pevne na bulge.
+// Fragment shader: Barrel distortion (fisheye).
+// Distorts UV so the image looks like it is projected through a bubble or
+// an old CRT. Pixels close to the centre stay put, pixels further out get
+// pushed even further out, that is the "bulge" effect. The opposite sign
+// would be "pinch" (image sucked toward the centre). Bass drives the
+// strength. A beat could in theory flip the sign, but we keep it on bulge.
 precision highp float;
 
 uniform vec3      iResolution;
@@ -30,21 +30,21 @@ void main() {
     centered.x *= screenAspect / videoAspect;
   }
 
-  // sila zkresleni. 0 = zadne zkresleni, vyssi = vetsi bulge.
-  // zakladni drift v case aby obraz "dycha" i v tichu, bas to kope nahoru
+  // distortion strength. 0 = no distortion, higher = bigger bulge.
+  // base drift in time so the image breathes even in silence, bass kicks it up.
   float strength = 0.3 + 0.15 * sin(uClipTime * 0.4) + uBass * 0.8;
 
-  // klasicka barrel distortion formula: r_new = r * (1 + k * r^2)
-  // zvysene r^2 kreskama efekt konvexnejsi (vic prohnute) smerem k okrajum.
-  // r je vzdalenost od stredu v centered coords
+  // classic barrel distortion formula: r_new = r * (1 + k * r^2).
+  // r^2 makes the effect more convex toward the edges.
+  // r = distance from the centre in centered coords.
   float radius    = length(centered);
   float radiusSq  = radius * radius;
   float distortion = 1.0 + strength * radiusSq;
   vec2 distortedCentered = centered * distortion;
 
-  // po zkresleni nam UV muzou lezt ven z [0,1] - ty pak sampluji mimo texturu.
-  // Dame tam tmavou barvu (0.0) misto clamped sampleu, vypada to jak lupa
-  // na kulatym stole kde kolem je cerno
+  // After the distortion UV can leave [0,1] and would sample outside the
+  // texture. Use a dark colour (0.0) instead of a clamped sample, looks
+  // like a magnifying glass on a round table with darkness around it.
   vec2 videoUv = distortedCentered + 0.5;
   float inside = step(0.0, videoUv.x) * step(videoUv.x, 1.0)
                * step(0.0, videoUv.y) * step(videoUv.y, 1.0);

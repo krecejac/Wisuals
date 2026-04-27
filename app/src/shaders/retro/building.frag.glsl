@@ -1,5 +1,5 @@
-// Mrakodrapy - procedurální mrizka oken, blikani podle FFT pasem.
-// Levy side reaguje na bass, pravy na high - vizualni stereo EQ.
+// Skyscrapers. Procedural window grid, flickering from the FFT bands.
+// Left side reacts to bass, right side to highs, like a visual stereo EQ.
 uniform float uBass;
 uniform float uHigh;
 uniform float uKeyHue;
@@ -16,13 +16,13 @@ vec3 hsl2rgb(float h, float s, float l) {
 void main() {
   vec3 color = vec3(0.02, 0.01, 0.05);
 
-  // grid pro okna - vez rozlozim na bunky
+  // window grid: split the tower into cells
   vec2 gridUV = vec2(vPos.x + vPos.z, vPos.y) * 2.8;
   vec2 grid = fract(gridUV);
   vec2 cell = floor(gridUV);
 
   float windowMask = step(0.2, grid.x) * step(0.2, grid.y);
-  float activeWin = step(0.35, hash(cell)); // cca 65% oken sviti
+  float activeWin = step(0.35, hash(cell)); // about 65% of windows are lit
 
   float heightVal = clamp((vPos.y + 4.0) / 8.0, 0.0, 1.0);
   float randomIntensity = 0.5 + 0.5 * hash(cell + 10.0);
@@ -34,7 +34,7 @@ void main() {
   float totalGlow = eqGlow * activeWin * windowMask * randomIntensity;
 
   if (totalGlow > 0.0) {
-    // hue trochu menim podle vysky - dole teple, nahore studenejsi
+    // shift hue with height: warm at the bottom, cooler at the top
     float winHue = uKeyHue - (heightVal * 0.3) + (hash(cell * 3.0) * 0.2);
     vec3 winColor = hsl2rgb(fract(winHue), 0.9, 0.6);
     color = mix(color, winColor, clamp(totalGlow, 0.0, 1.0));

@@ -1,4 +1,4 @@
-// Fragment shader - Feedback trails
+// Fragment shader: Feedback trails.
 // Blends current video frame with the previous frame's output (iChannel1).
 // Previous frame is sampled slightly zoomed in so echoes expand outward,
 // and faded by a decay factor so trails eventually die. Gives motion a

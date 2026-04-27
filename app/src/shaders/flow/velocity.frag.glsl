@@ -1,5 +1,5 @@
-// GPGPU compute pass - pocita novou rychlost kazde castice.
-// uv.y < 0.5 je vlnova plocha, uv.y >= 0.5 je sfericke pole.
+// GPGPU compute pass: compute the new velocity for each particle.
+// uv.y < 0.5 is the wave plane, uv.y >= 0.5 is the spherical field.
 
 // 3D simplex noise (Ashima)
 vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
@@ -47,7 +47,7 @@ float snoise(vec3 v){
   return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
 }
 
-// curl noise - divergence-free, takze castice se nezesbiraji do jednoho mista
+// curl noise: divergence-free, so particles do not pile up at one spot
 vec3 curlNoise(vec3 p){
   float e=0.1;
   vec3 dx=vec3(e,0,0),dy=vec3(0,e,0),dz=vec3(0,0,e);
@@ -69,14 +69,14 @@ void main(){
   float aroNorm=clamp((uAro+1.0)*0.5, 0.0, 1.0);
   float valNorm=clamp((uVal+1.0)*0.5, 0.0, 1.0);
 
-  // arousal -> rychlost, valence -> hladkost (curl vs gradient)
-  // kubika na arousal - klidne hodnoty davaji skoro nulovou rychlost,
-  // az vysoke arousal rozjede castice
+  // arousal -> speed, valence -> smoothness (curl vs gradient).
+  // Cubic on arousal: calm values give almost zero speed, only high
+  // arousal really moves the particles.
   float flowStrength=mix(0.005, 0.06, aroNorm*aroNorm*aroNorm);
-  float snapStrength=mix(0.28, 0.15, aroNorm);        // pruznost k povrchu
+  float snapStrength=mix(0.28, 0.15, aroNorm);        // springiness toward the surface
 
   if(uv.y<0.5){
-    // vlnova plocha - castice stoji v gridu a kmita nahoru dolu
+    // wave plane: particles sit on a grid and bob up and down
     float wU=uv.x;
     float wV=uv.y*2.0;
     float homeX=(wU-0.5)*8.0;
@@ -102,14 +102,14 @@ void main(){
     vel.xyz*=0.88;
 
   } else {
-    // sferika - castice se drzi povrchu a tecou okolo
+    // sphere: particles stick to the surface and flow around it
     float dist=length(pos.xyz);
     vec3 dir=pos.xyz/max(dist,0.001);
 
     vec3 samplePos=pos.xyz*1.4+vec3(uTime*0.5,uTime*0.4,uTime*0.3);
     float noiseVal=snoise(samplePos);
 
-    // gradient - smer kam povrch stoupa
+    // gradient: direction in which the surface rises
     float e=0.08;
     vec3 grad=vec3(
       snoise(samplePos+vec3(e,0,0))-snoise(samplePos-vec3(e,0,0)),
@@ -118,19 +118,19 @@ void main(){
     )/(2.0*e);
     float gradLen=length(grad)+0.001;
 
-    // pruzne "lepeni" na izoplochu. Pri nizkem valence pulsuje - tvary se rozpadaji
+    // springy "stick" to the isosurface. Low valence pulses, shapes break apart.
     float snapPulse=1.0+(1.0-valNorm)*sin(uTime*8.0)*0.5;
     vec3 toSurface=-(noiseVal/gradLen)*normalize(grad)*snapStrength*snapPulse;
 
-    // curl tok - drzi castice ve virivem pohybu kolem povrchu
+    // curl flow: keeps particles in a swirling motion around the surface
     vec3 flowPos=pos.xyz*0.5+uTime*0.8;
     vec3 flow=curlNoise(flowPos)*flowStrength;
 
-    // pri nizkem valence pridavame drsnejsi vysokofrekvencni slozku = vztekle detaily
+    // low valence adds a rougher high-frequency component = angry details
     float roughness=(1.0-valNorm)*flowStrength*0.2;
     flow+=curlNoise(pos.xyz*3.0+uTime*2.0)*roughness;
 
-    // mekka hranice, aby se castice nevzdalovaly do nekonecna
+    // soft boundary so particles do not drift to infinity
     vec3 boundaryForce=-dir*smoothstep(1.3,2.1,dist)*0.02;
 
     vec3 target=toSurface+flow+boundaryForce;
