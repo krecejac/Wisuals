@@ -256,14 +256,19 @@ function animate() {
   sBass += (bassNorm - sBass) * smoothAlpha;
   sMid  += (midNorm  - sMid)  * smoothAlpha;
   sHigh += (highNorm - sHigh) * smoothAlpha;
-  sRms  += ((bassNorm*0.6 + midNorm*0.3 + highNorm*0.1) - sRms) * 0.05;
+  // sRms / sFlux now follow the responsiveness slider too. Earlier they had
+  // fixed alpha 0.05, so the slider had no effect on them.
+  sRms  += ((bassNorm*0.6 + midNorm*0.3 + highNorm*0.1) - sRms) * smoothAlpha;
 
   const fluxNorm = Math.min(1, f.flux / 20);
-  sFlux += (fluxNorm - sFlux) * 0.05;
+  sFlux += (fluxNorm - sFlux) * smoothAlpha;
 
+  // sBeat decay tied to responsiveness with a floor so beats do not
+  // accumulate to a constant 1 when the slider is very low.
+  const beatDecay = Math.max(0.05, smoothAlpha * 0.5);
   const energy = bassNorm * 0.6 + midNorm * 0.4;
   if (f.isBeat && energy > 0.12) sBeat = Math.min(sBeat + 0.3, 1.0);
-  sBeat *= 0.95;
+  sBeat *= 1.0 - beatDecay;
 
   // Mood EMA respects the responsiveness slider. High = mood follows the
   // music faster, low = holds for several seconds. Mood is slow anyway so
@@ -272,14 +277,23 @@ function animate() {
   sVal += (f.valence - sVal) * moodSpeed;
   sAro += (f.arousal - sAro) * moodSpeed;
 
+  // Intensity pushes the mood toward whatever corner it leans into.
+  // High slider = more aggressive emotion (saturated corner colour, fast
+  // particle flow). Low slider = mood gets pulled toward neutral centre
+  // so the visual stays calm regardless of music. Clamp to keep the
+  // Russell circumplex range valid.
+  const sValOut = Math.max(-1, Math.min(1, sVal * params.intensity));
+  const sAroOut = Math.max(-1, Math.min(1, sAro * params.intensity));
+
   // Time advances based on arousal. Cubic curve so mid arousal is still slow.
-  const aroNorm = (sAro + 1) * 0.5;
+  const aroNorm = (sAroOut + 1) * 0.5;
   noiseTime += 0.001 + aroNorm * aroNorm * aroNorm * 0.012;
 
-  // Push only mood uniforms to GPU
+  // Push only mood uniforms to GPU. We use sValOut / sAroOut (intensity
+  // clamped) so the slider really pushes the velocity field harder.
   velocityUniforms.uTime.value = noiseTime;
-  velocityUniforms.uAro.value  = sAro;
-  velocityUniforms.uVal.value  = sVal;
+  velocityUniforms.uAro.value  = sAroOut;
+  velocityUniforms.uVal.value  = sValOut;
 
   // Run GPU physics
   gpuCompute.compute();
@@ -287,13 +301,14 @@ function animate() {
   // Update particle render uniforms
   particleUniforms.texturePosition.value = gpuCompute.getCurrentRenderTarget(positionVariable).texture;
   particleUniforms.textureVelocity.value = gpuCompute.getCurrentRenderTarget(velocityVariable).texture;
-  // intensity boosts the beat pulse amplitude on the particles. It used to
-  // only affect bloom, now particles themselves disperse more when the
-  // intensity slider is up.
-  particleUniforms.uBeat.value = (aroNorm * 0.2 + sBeat * 0.5) * params.intensity;
+  // Beat pulse on the particles. Intensity is no longer multiplied here
+  // because intensity now drives mood (and mood already feeds aroNorm).
+  // Adding it again would double-stamp.
+  particleUniforms.uBeat.value = aroNorm * 0.2 + sBeat * 0.5;
   particleUniforms.uViewMode.value = viewMode;
-  // Primary mood colour + darker shade for depth variation (same hue)
-  const c1 = moodColor(sVal, sAro);
+  // Primary mood colour + darker shade for depth variation (same hue).
+  // Use the intensity-clamped values so the colour really pops on max.
+  const c1 = moodColor(sValOut, sAroOut);
   particleUniforms.uColor.value = c1;
   particleUniforms.uColor2.value = new THREE.Color(c1.r * 0.5, c1.g * 0.5, c1.b * 0.5);
 
@@ -316,8 +331,10 @@ function animate() {
   const lookY = Math.sin(camAngle * 0.06) * 0.3;
   camera.lookAt(0, lookY, 0);
 
-  // intensity scales bloom. At higher intensity particles glow more.
-  bloomPass.strength = (0.4 + sAro * 0.15) * params.intensity;
+  // Bloom strength reads from arousal only. Intensity slider does not
+  // multiply here directly, but it pushes sAroOut harder so on max
+  // intensity bloom is naturally brighter when the music is energetic.
+  bloomPass.strength = 0.4 + sAroOut * 0.15;
 
   composer.render();
 }
