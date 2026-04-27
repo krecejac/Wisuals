@@ -64,9 +64,7 @@ void main() {
   float dx     = (p.x - 0.5) * uAspect;
   float dy     = p.y - sunCY;
   float dist   = sqrt(dx * dx + dy * dy);
-  // sun base radius scales with intensity slider. Beat pulse je dalsich +25%
-  // navic pri uBeat=1. Tim padem intensity primo meni jak velke slunce je
-  // staticky, beat pridava pulsaci.
+  // intensity meni staticky polomer slunce, beat pridava +25% pulsaci
   float effR   = SUN_R * uIntensity * (1.0 + uBeat * 0.25);
   float inSun  = smoothstep(effR, effR - 0.003, dist);
 

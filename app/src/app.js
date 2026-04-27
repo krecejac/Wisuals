@@ -35,12 +35,12 @@
 
   const modButtons = document.querySelectorAll('.mod-btn');
 
-  const sldSensitivity = document.getElementById('sldSensitivity');
-  const sldResponsiveness   = document.getElementById('sldResponsiveness');
-  const sldIntensity   = document.getElementById('sldIntensity');
-  const valSensitivity = document.getElementById('valSensitivity');
-  const valResponsiveness   = document.getElementById('valResponsiveness');
-  const valIntensity   = document.getElementById('valIntensity');
+  const sldSensitivity    = document.getElementById('sldSensitivity');
+  const sldResponsiveness = document.getElementById('sldResponsiveness');
+  const sldIntensity      = document.getElementById('sldIntensity');
+  const valSensitivity    = document.getElementById('valSensitivity');
+  const valResponsiveness = document.getElementById('valResponsiveness');
+  const valIntensity      = document.getElementById('valIntensity');
 
   const hudBpm      = document.getElementById('hudBpm');
   const hudKey      = document.getElementById('hudKey');
@@ -91,9 +91,10 @@
   const MODULE_FEATURES = {
     // retro: bass/high/bpm/key/beat primo, flux pres bpm, chroma pres key
     retro: { bpm: true, key: true, chord: false, mood: false, bass: true, mid: false, high: true, beat: true, rms: false, flux: true, centroid: false, chroma: true },
-    // flow a video pouzivaji vsechno
+    // flow pouziva vsechno (mood + harmonic vcetne)
     flow:  { bpm: true, key: true, chord: true,  mood: true,  bass: true, mid: true,  high: true, beat: true, rms: true,  flux: true, centroid: true,  chroma: true },
-    video: { bpm: true, key: true, chord: true,  mood: true,  bass: true, mid: true,  high: true, beat: true, rms: true,  flux: true, centroid: true,  chroma: true },
+    // video pouziva vsechno krome mood a harmonic (chord/key/chroma)
+    video: { bpm: true, key: false, chord: false, mood: false, bass: true, mid: true,  high: true, beat: true, rms: true,  flux: true, centroid: true,  chroma: false },
   };
 
   let currentModule = null;
@@ -432,9 +433,9 @@
     update();
   }
 
-  wireSlider(sldSensitivity, valSensitivity, 'sensitivity');
-  wireSlider(sldResponsiveness,   valResponsiveness,   'responsiveness');
-  wireSlider(sldIntensity,   valIntensity,   'intensity');
+  wireSlider(sldSensitivity,    valSensitivity,    'sensitivity');
+  wireSlider(sldResponsiveness, valResponsiveness, 'responsiveness');
+  wireSlider(sldIntensity,      valIntensity,      'intensity');
 
   // ═══ shader picker (video modul) ══════════════════════════════════════════
 

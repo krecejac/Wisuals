@@ -12,9 +12,11 @@ uniform float     uBass;
 uniform float     uMid;
 uniform float     uHigh;
 uniform float     uClipTime;
-// arousal z MoodMapperu (remapovany na 0..1) - energie skladby.
-// Ridi slozitost mandaly - tichy klid = malo segmentu, rock/dance = hodne.
-uniform float     uArousal;
+// rms = prumerna hlasitost (0..1). Ridi slozitost mandaly - ticho = malo
+// segmentu, hlasita pasaz = hodne. Drive jsem tu mel uArousal z MoodMapperu,
+// ale tenhle modul nepouziva mood. RMS dela zhruba podobnou vec ("kolik se
+// deje") jen bez harmonickeho/emocniho aspektu.
+uniform float     uRms;
 
 out vec4 outColor;
 
@@ -52,14 +54,14 @@ void main() {
   float angle  = atan(centered.y, centered.x);
   float radius = length(centered);
 
-  // rotace celeho obrazku - bass + highs + arousal, takze energicka skladba
+  // rotace celeho obrazku - bass + highs + rms, takze hlasita skladba
   // ma rychlejsi rotaci uplne automaticky, bez nutnosti udero na rytmus
-  angle += uBass * 2.0 + uHigh * 4.0 + uArousal * 1.5;
+  angle += uBass * 2.0 + uHigh * 4.0 + uRms * 1.5;
 
-  // pocet segmentu - arousal dava baseline (klidna hudba 4-5, energicka 8-10)
-  // a pomaly sin jeste trochu dychne. Round aby se nemenilo plynule mezi
+  // pocet segmentu - rms dava baseline (ticho 4-5, hlasita pasaz 8-10) a
+  // pomaly sin jeste trochu dychne. Round aby se nemenilo plynule mezi
   // segmenty, jinak pri prechodu 6->7 to jenom blikne.
-  float baseSegments = 4.0 + uArousal * 5.0;
+  float baseSegments = 4.0 + uRms * 5.0;
   float segments = round(baseSegments + 1.5 * sin(uClipTime * 0.2));
   float segmentAngle = 6.2831853 / segments;  // 2*PI / N
   angle = mod(angle, segmentAngle);

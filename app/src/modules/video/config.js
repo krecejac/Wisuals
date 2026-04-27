@@ -39,7 +39,6 @@ export const SHADER_FILES = {
   vertex:          '../../shaders/video/vertex.glsl',
   copy:            '../../shaders/video/copy.glsl',
   polish:          '../../shaders/video/polish.glsl',
-  overlay:         '../../shaders/video/overlay.glsl',
   pixelation:      '../../shaders/video/pixelation.glsl',
   scanlines:       '../../shaders/video/scanlines.glsl',
   kaleidoscope:    '../../shaders/video/kaleidoscope.glsl',

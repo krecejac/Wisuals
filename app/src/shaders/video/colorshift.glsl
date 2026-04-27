@@ -12,10 +12,11 @@ uniform float     uBass;
 uniform float     uMid;
 uniform float     uHigh;
 uniform float     uClipTime;
-// dominantni nota z chromagramu, 0..1 (0=C, 1=B). Pouzivame ji jako
-// harmonicky "kotvy" posun hue - diky tomu obraz ma odstin svazany s melodii,
-// coz je citelnejsi nez kdyby byl hue jenom od basu/midu.
-uniform float     uDominantNote;
+// spektralni centroid 0..1 - "jasnost" zvuku (vysoke vs hluboke). Pouzivam
+// ho jako kotvu pro hue: tmavy hluboky zvuk = jeden odstin, jasny ostry zvuk
+// = jiny. Drive jsem tu mel uDominantNote (chromagram), ale tento modul
+// nepouziva harmonicke priznaky.
+uniform float     uCentroid;
 
 out vec4 outColor;
 
@@ -59,12 +60,12 @@ void main() {
   float midBoost  = sqrt(uMid);
   float highBoost = sqrt(uHigh);
 
-  // posun hue = dominantni nota (kotva k melodii) + audio pasma (pulzace)
-  // + pomaly drift. Diky uDominantNote obraz "preskoci" na jiny odstin pri
-  // zmene akordu, coz je napadnejsi nez plynuly drift samotny.
+  // posun hue = centroid (kotva podle "jasnosti" zvuku) + audio pasma + drift.
+  // Centroid se meni s charakterem zvuku (basa = 0, cinely = ~1), takze hue
+  // sleduje atmosferu skladby misto melodie.
   float timeDrift = uClipTime * 0.05;
   vec3 hsv = rgbToHsv(color);
-  hsv.x = fract(hsv.x + uDominantNote + timeDrift + bassBoost * 0.8 + midBoost * 0.4 + highBoost * 0.3);
+  hsv.x = fract(hsv.x + uCentroid + timeDrift + bassBoost * 0.8 + midBoost * 0.4 + highBoost * 0.3);
   // saturace: pretahnu nizke hodnoty nahoru aby i sede pixely byly barevne
   hsv.y = clamp(hsv.y + 0.3 + bassBoost * 0.4, 0.0, 1.0);
 

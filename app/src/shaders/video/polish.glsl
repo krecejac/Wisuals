@@ -3,11 +3,11 @@
 // plus beat-driven events from JS state machine:
 //   - zoom pulse (image breathes with bass)
 //   - chromatic aberration (permanent subtle + beatflash)
-//   - vignette (dark corners to pull focus to center)
-//   - film grain (subtle noise)
+//   - saturation + vignette scaled by intensity slider (static look)
 //   - slow brightness breathing (tied to uClipTime)
 //   - beat flash (quick brightness pulse every beat)
 //   - zoom punch event (sudden extra zoom kick synced to tempo)
+//   - film grain (subtle noise)
 precision highp float;
 
 uniform vec3      iResolution;
@@ -16,6 +16,9 @@ uniform float     uBeatFlash;    // 0..1, na kazdy detekovany beat, decay 0.88
 uniform float     uZoomPunch;    // 0..1, tempo-synced zoom kick, decay 0.7
 uniform float     uBass;
 uniform float     uClipTime;
+// staticky razitko od user slideru: 0.3 = washed out, 1.0 = default,
+// 2.0 = zive a kontrastni. Meni saturaci a hloubku vignette i bez audia.
+uniform float     uIntensity;
 
 out vec4 outColor;
 
@@ -42,9 +45,14 @@ void main() {
   float b = texture(iChannel0, zoomedUv - offset).b;
   vec3 color = vec3(r, g, b);
 
-  // vignette
+  // saturace - intensity 1.0 nic nedela, 0.3 stahne barvu k sede,
+  // 2.0 prepali sytost. Pocita se pres luma misto plne HSV at je to levne.
+  float luma = dot(color, vec3(0.299, 0.587, 0.114));
+  color = mix(vec3(luma), color, uIntensity);
+
+  // vignette - hloubka roste s intensity, takze vyssi slider = punciver okraje
   float dist = length(uv - 0.5);
-  color *= 1.0 - dist * 0.5;
+  color *= 1.0 - dist * (0.35 + uIntensity * 0.25);
 
   // slow brightness breathing (sin over clip time)
   float breathing = sin(uClipTime * 0.5) * 0.03;

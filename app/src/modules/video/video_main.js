@@ -12,8 +12,8 @@
 // Stavba modulu:
 //   config.js          - staticka data (cesty, limity, mapy shaderu)
 //   scrub_ring.js      - ring buffer pro tempo_scrub shader
-//   render_pipeline.js - 6 render targetu + 4 materialy + multi-pass logika
-//   tento soubor       - klip switching, keyboard, main loop
+//   render_pipeline.js - 5 render targetu + 3 materialy + multi-pass logika
+//   tento soubor       - klip switching, main loop
 
 import * as THREE from 'three';
 import {
@@ -93,7 +93,7 @@ let videoCtxNext    = videoCanvasNext.getContext('2d');
 // ---- AUDIO SMOOTH ----
 // EMA vyhlazene audio features pro shadery. Bass/mid/high jsou tri FFT pasma,
 // centroid a flux jsou dost sumive raw, tak je taky filtrujeme.
-const smooth = { bass: 0, mid: 0, high: 0, centroid: 0, flux: 0 };
+const smooth = { bass: 0, mid: 0, high: 0, centroid: 0, flux: 0, rms: 0 };
 
 // ---- BEAT EVENTS ----
 let beatFlash = 0;
@@ -106,7 +106,6 @@ let tempoTickCount = 0;
 // ---- THREE.JS + PIPELINE ----
 let renderer, pipeline, scrubRing;
 let videoTexture, videoTextureNext;
-let overlayEnabled = true;
 let ready = false;
 
 // sin oscilator pro tempo_scrub shader
@@ -282,28 +281,6 @@ function finalizeTransition() {
 }
 
 function switchToNextClip() { switchToClip((currentClipIndex + 1) % clips.length); }
-function switchToPrevClip() { switchToClip((currentClipIndex - 1 + clips.length) % clips.length); }
-
-// ---- KEYBOARD ----
-// sipky prev/next, 1-9 = klip 1-9, 0 = klip 10, G = toggle overlay.
-// Shader prepinani uz neni na klavesnici - to dela UI v parent top-baru.
-window.addEventListener('keydown', (event) => {
-  if (!ready) return;
-  if (event.key === 'ArrowRight') {
-    switchToNextClip();
-  } else if (event.key === 'ArrowLeft') {
-    switchToPrevClip();
-  } else if (event.key === 'g' || event.key === 'G') {
-    overlayEnabled = !overlayEnabled;
-  } else if (event.key === '0') {
-    if (clips.length >= 10) switchToClip(9);
-  } else {
-    const num = parseInt(event.key, 10);
-    if (!isNaN(num) && num >= 1 && num <= 9 && num <= clips.length) {
-      switchToClip(num - 1);
-    }
-  }
-});
 
 // ---- PARENT API ----
 // Parent top-bar UI muze zamknout shader sloty. null = auto (CLIP_TO_SHADER pool).
@@ -373,11 +350,17 @@ function loop() {
   smooth.bass += (Math.min(1, (features.bass / 255) * sens) - smooth.bass) * alpha;
   smooth.mid  += (Math.min(1, (features.mid  / 255) * sens) - smooth.mid)  * alpha;
   smooth.high += (Math.min(1, (features.high / 255) * sens) - smooth.high) * alpha;
+  // RMS si pocitam lokalne - AudioAnalyzer ho ma ale jen interne pro mood
+  // mapper, neprobublava ven do features. Stejny vzorec jako tam.
+  const rmsRaw = (features.bass + features.mid + features.high) / (3 * 255);
+  smooth.rms += (Math.min(1, rmsRaw * sens) - smooth.rms) * alpha;
 
+  // centroid a flux taky jedou na responsiveness alphu, stejne jako bass/mid/high.
+  // drive mely fix alpha (0.1 a 0.5), takze responsiveness na ne neplatil.
   const normCentroid = Math.min(1, features.centroid / 8000);
   const normFlux     = Math.min(1, features.flux / 30);
-  smooth.centroid += (normCentroid - smooth.centroid) * 0.1;
-  smooth.flux += (normFlux - smooth.flux) * 0.5;
+  smooth.centroid += (normCentroid - smooth.centroid) * alpha;
+  smooth.flux     += (normFlux     - smooth.flux)     * alpha;
 
   // tempo-synced zoom - tikame si sami podle BPM (60000/bpm ms na beat).
   if (features.bpm && features.bpm > 0) {
@@ -394,8 +377,14 @@ function loop() {
     }
   }
 
-  beatFlash *= 0.88;
-  zoomPunch *= 0.7;
+  // beatFlash + zoomPunch decay scaluje s responsiveness, mensi multiplikator
+  // u flash (drzi dele), vetsi u zoom punch (ostrejsi kop). Default slider
+  // (0.25) odpovida puvodnim hodnotam 0.88 / 0.7. Floor zabranuje akumulaci
+  // na konstantni 1 pri velmi nizke responsiveness.
+  const beatFlashDecay = Math.max(0.05, alpha * 0.5);
+  const zoomPunchDecay = Math.min(1, Math.max(0.15, alpha * 1.2));
+  beatFlash *= 1.0 - beatFlashDecay;
+  zoomPunch *= 1.0 - zoomPunchDecay;
 
   // scrub source - pro scrub klip sahnem do ringu, jinak live video.
   let currentSourceTexture = videoTexture;
@@ -409,10 +398,9 @@ function loop() {
   }
 
   const clipTime = (performance.now() - currentClipStartTime) / 1000;
-  // intensity nasobi audio amplitudy ktere jdou do shaderu - pri vyssi
-  // intensite kaleidoscope/posterize/colorshift fakt skacou, ne jen bloom.
-  // clamp na 1.5 aby pri max sens+max intensity neslo pres rozsah co shader
-  // ocekava (vetsina je clamp(x, 0, 1) a pak by saturoval do bila)
+  // intensity nasobi audio amplitudy do shaderu, clamp 1.5 aby shader uniformy
+  // nepretekly cely rozsah. Tenhle modul nepouziva mood ani harmonic features -
+  // zadny chord/key/chroma/mood do shaderu nepouste.
   const intensity = params.intensity;
   const audioState = {
     ...smooth,
@@ -420,8 +408,7 @@ function loop() {
     mid:  Math.min(1.5, smooth.mid  * intensity),
     high: Math.min(1.5, smooth.high * intensity),
     flux: Math.min(1.5, smooth.flux * intensity),
-    dominantNote: features.dominantNote / 11,
-    arousal:      (features.arousal + 1) * 0.5,
+    rms:  Math.min(1.5, smooth.rms  * intensity),
   };
 
   // 1. current klip -> primary [-> secondary] -> targetA
@@ -444,19 +431,18 @@ function loop() {
   // 2. composite targetA + targetB -> targetC
   pipeline.composite(mixValue, transition.type);
 
-  // 3. overlay pass (procedurální dust)
-  let postCompositeTexture = pipeline.targetC.texture;
-  if (overlayEnabled) {
-    pipeline.renderOverlay(audioState, clipTime);
-    postCompositeTexture = pipeline.targetOverlay.texture;
-  }
+  // 3. polish pass -> obrazovka. Intensity tu ma dva vlivy:
+  //   1) nasobi beatFlash/zoomPunch eventy (pulzace na hudbu)
+  //   2) jako uIntensity uniform driv staticky look (saturace + vignette),
+  //      tj. user vidi rozdil pri menu intensity i pri tichu
+  const events = {
+    beatFlash: beatFlash * intensity,
+    zoomPunch: zoomPunch * intensity,
+    intensity,
+  };
+  pipeline.renderPolish(pipeline.targetC.texture, audioState, events, clipTime);
 
-  // 4. polish pass -> obrazovka. Intensity nasobi beatFlash/zoomPunch
-  // (intensity uz je definovana vyse pro audioState, takze se neopakuje let)
-  const events = { beatFlash: beatFlash * intensity, zoomPunch: zoomPunch * intensity };
-  pipeline.renderPolish(postCompositeTexture, audioState, events, clipTime);
-
-  // 5. snapshot history (raw targetC) pro feedback_trails
+  // 4. snapshot history (raw targetC) pro feedback_trails
   pipeline.snapshotHistory();
 
   if (transition.clipIndex !== -1 && mixValue >= 1) {

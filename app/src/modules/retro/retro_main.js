@@ -311,10 +311,8 @@ function propZAlpha(z) {
 
 function updateCityBuildings(dt, bassLong, highLong, intensity) {
   const dz = SCROLL_SPEED * (GRID_D / (ROWS - 1)) * dt;
-  // intensity skaluje amplitudu pomaleho "dychani" mesta. drive jsem zkousel
-  // i ostry beat pulse, ale to vypadalo jako lag. Plynuly motion z longBass
-  // je hezci, intensity jen rika "jak hluboke dychani".
-  // 0.4 + intensity * 0.5 -> intensity 0 = 0.4 (puvodni), 1 = 0.9, 2 = 1.4.
+  // intensity skaluje "dychani" mesta. ostry beat pulse vypadal jako lag,
+  // takze jen plynula amplituda z longBass. 0/1/2 -> 0.4/0.9/1.4.
   const breathGain = 0.4 + intensity * 0.5;
   for (const building of cityBuildings) {
     if (!building.active) continue;
@@ -584,16 +582,13 @@ function updatePalms(dt, time, intensity) {
   const dz = SCROLL_SPEED * (GRID_D / (ROWS - 1)) * dt;
   // width of the sub-window a single palm grows in, once its delay kicks in
   const palmWindow = 1 - PALM_STAGGER_MAX;
-  // sway = highs (cinely / hi-haty = "vitr"), bassPulse = bass (kop do hrudi).
-  // intensity skaluje obe amplitudy. Pouzivam pomale longBass/longHigh
-  // (~0.5s EMA) misto smoothBass/smoothHigh - palmy jsou dekorace, FFT
-  // jitter z rychle EMA delal "enderman" trhave skakani.
+  // sway = highs (vitr), bassPulse = bass (kop). intensity skaluje obe.
+  // pouzivam longBass/longHigh (pomala EMA), smoothBass/High delaly trhave
+  // skakani jako enderman.
   const swayAmp = 0.05 + longHigh * 0.25 * intensity;
   const bassPulse = 1.0 + longBass * 0.25 * intensity;
-  // jas pulzuje s beatem. sytost je vazana na major/minor (dur=zive, moll=
-  // pastelove). hue rotuje s detekovanou tonalitou - kazda palma drzi svuj
-  // hueBase offset, takze palmy nejsou nikdy vsechny stejne barvy, jen se
-  // spolecne posunou kdyz hudba prejde do jine tonality.
+  // jas s beatem, sytost s major/minor (dur=zive, moll=pastelove).
+  // kazda palma ma vlastni hueBase offset, smoothKeyHue je posune spolecne.
   const baseL = 0.28 + smoothBeat * 0.28;
   const saturation = 0.5 + smoothMajor * 0.4;
   for (const p of palms) {
@@ -714,8 +709,7 @@ fgScene.add(new THREE.LineSegments(
 ));
 
 function updateGeometry(alpha) {
-  // intensity slider scaluje vysku hor (mountain mode). default 1.0 kdyby
-  // parent nesdilel sharedParams (pri standalone load).
+  // intensity skaluje vysku hor. fallback 1.0 pro standalone load.
   const intensity = (window.parent && window.parent.sharedParams)
     ? window.parent.sharedParams.intensity : 1.0;
   for (let r = 0; r < ROWS; r++) {
@@ -729,10 +723,9 @@ function updateGeometry(alpha) {
       const h   = (h0 + (h1 - h0) * alpha) * valleyMask[c];
 
       positions[i3]     = (c / (COLS - 1) - 0.5) * GRID_W;
-      // terrainScale is 0 in non-mountain modes and ramps 0→1 / 1→0 during
-      // mountain scene transitions, so mountains literally grow out of the
-      // ground and sink back when the scene ends. intensity navic globalne
-      // skaluje vysku - low slider = ploche hory, high slider = vyssi.
+      // terrainScale is 0 in non-mountain modes and ramps 0->1 / 1->0 during
+      // mountain transitions, so mountains grow out of the ground and sink
+      // back. intensity slider then scales final height (low=flat, high=tall).
       positions[i3 + 1] = h * MAX_HEIGHT * terrainScale * intensity;
       positions[i3 + 2] = GRID_NEAR_Z - zFrac * GRID_D;
 
@@ -871,20 +864,16 @@ function animate() {
   const params = (window.parent && window.parent.sharedParams) || { sensitivity: 1, responsiveness: 0.25, intensity: 1 };
 
   const f        = audioStarted ? analyzer.getFeatures() : null;
-  // sensitivity multiplies raw bass/high BEFORE the EMA, so quiet music can be
-  // boosted from the UI without touching any of the shader magic numbers.
-  // clamp at 2.0 so sens > 1.0 still has room to push (used to clamp at 1.0
-  // which made the slider basically dead above 1.0).
+  // sensitivity nasobi bass/high pred EMA. clamp 2.0 aby sens nad 1.0 mela
+  // jeste rezervu nahoru (drive byl clamp 1.0 a slider byl pak prakticky mrtvy).
   const bassNorm = f ? Math.min(f.bass / 255 * params.sensitivity, 2.0) : 0;
   const highNorm = f ? Math.min(f.high / 255 * params.sensitivity, 2.0) : 0;
 
   if (audioStarted && f) {
-    // responsiveness ide primo na alpha EMA. clamp aby slider 0 neznamenal
-    // zamrznuto a slider 1 cisty FFT noise. higher = snappier.
+    // responsiveness ide primo na alpha EMA, clamp 0.02..0.95.
     const smoothAlpha = Math.max(0.02, Math.min(0.95, params.responsiveness));
-    // beat decay scaluje s responsiveness, ale floor 0.02 aby se beaty
-    // pri nizke responsiveness nenakupili na konstantni 1. Low slider =
-    // beat se rozmaze (drzi dele), high slider = ostry kop a rychlej decay.
+    // beat decay take s responsiveness. floor 0.02 aby se beaty na nizkym
+    // slideru nenakupily na konstantni 1.
     const beatDecay = Math.max(0.02, params.responsiveness * 0.3);
     smoothBeat += (0 - smoothBeat) * beatDecay;
     smoothBass += (bassNorm - smoothBass) * smoothAlpha;
@@ -918,9 +907,8 @@ function animate() {
     buildingFillMat.uniforms.uHigh.value = smoothHigh;
     buildingFillMat.uniforms.uKeyHue.value = smoothKeyHue;
 
-    // building outlines drzi konstantni jas - drive pulzovaly s intensity,
-    // ale to splyvalo s pulzujicim slunce. Ted intensity skace s beatem na
-    // vysce baraku (viz updateCityBuildings), ne na barvach linek.
+    // building outlines drzi konstantni jas. drive pulzovaly s intensity ale
+    // splyvalo to s pulzujicim sluncem. ted intensity zije na vysce baraku.
     buildingLineMat.color.setHSL(smoothKeyHue, 1.0, 0.4);
 
     sunLight.intensity = 1.2 + smoothBeat * 0.8 * params.intensity;
@@ -934,9 +922,8 @@ function animate() {
   //   'hold' — scene full strength, count down to next transition
   //   'out'  — current scene shrinks (sceneAlpha 1 → 0), then we swap mode
   //   'in'   — new scene grows out of the ground (sceneAlpha 0 → 1)
-  // user muze pres dropdown vybrat konkretni scenu (mountains/city/palms)
-  // misto auto cyklu. Pokud zvoli necosi jineho nez aktualni, transition spusti
-  // hned bez ohledu na timer.
+  // user muze pres dropdown zvolit konkretni scenu misto auto cyklu. Kdyz
+  // zvoli jinou nez aktualni, transition spusti hned bez ohledu na timer.
   const sceneryOverride = (params.scenery && params.scenery !== 'auto') ? params.scenery : null;
   phaseTimer += dt;
   if (sceneryPhase === 'hold') {
@@ -952,15 +939,12 @@ function animate() {
     const tOut = Math.min(phaseTimer / FADE_OUT_SEC, 1);
     sceneAlpha = 1 - tOut;
     if (tOut >= 1) {
-      // current scene fully flat — swap to next mode, then start growing.
-      // user override vyhrava nad auto cyklem.
-      if (sceneryOverride) {
-        sceneryIndex = SCENERY_MODES.indexOf(sceneryOverride);
-        applyScenery(sceneryOverride);
-      } else {
-        sceneryIndex = (sceneryIndex + 1) % SCENERY_MODES.length;
-        applyScenery(SCENERY_MODES[sceneryIndex]);
-      }
+      // scene flat - swap mode (override wins over auto cycle), then grow.
+      const nextIndex = sceneryOverride
+        ? SCENERY_MODES.indexOf(sceneryOverride)
+        : (sceneryIndex + 1) % SCENERY_MODES.length;
+      sceneryIndex = nextIndex;
+      applyScenery(SCENERY_MODES[nextIndex]);
       sceneryPhase = 'in';
       phaseTimer = 0;
       sceneAlpha = 0;
@@ -985,9 +969,8 @@ function animate() {
   updatePalms(dt, now / 1000, params.intensity);
 
   bgMat.uniforms.uTime.value  += dt;
-  // smoothBeat samotny - intensity uz ovlivnuje sluncni zaklad cele velikosti
-  // skrz uIntensity, takze tady uBeat nebudu jeste nasobit (jinak by velke
-  // intensity zdvojnasobilo efekt na stejne uniform).
+  // uBeat necham bez intensity - sluncni zaklad uz scaluju pres uIntensity,
+  // jinak by se efekt na uniformu sectl dvakrat.
   bgMat.uniforms.uBeat.value      = smoothBeat;
   bgMat.uniforms.uIntensity.value = params.intensity;
 
