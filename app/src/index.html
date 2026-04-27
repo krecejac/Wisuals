@@ -75,14 +75,49 @@
 
       <aside class="help-panel hidden" id="helpPanel">
         <h3>How to pick an audio source</h3>
-        <p><strong>Connect audio</strong> grants browser permission and lists every input device. Common ones:</p>
+        <p>
+          The microphone is the easiest input but <span class="help-bad">worst quality</span>.
+          It picks up everything in the room. Use it only to quickly test
+          that the visualiser reacts at all.
+        </p>
+
+        <p><strong>For real music quality, you have two paths:</strong></p>
+
+        <h4>1. Share a browser tab</h4>
+        <p>
+          Easiest if your music is in another browser tab (YouTube, Spotify Web,
+          SoundCloud). Works in Chrome / Brave / Edge. Firefox supports it on
+          Windows and macOS, not on Linux. Audio goes straight from the tab
+          into the app, no extra setup.
+        </p>
+
+        <h4>2. Connect audio with a system audio source</h4>
+        <p>The right input in the dropdown depends on your operating system.</p>
+
+        <p class="help-os"><strong>Linux</strong> — pick <em>Monitor of &lt;Output&gt;</em> from the dropdown.
+          It is built in on Ubuntu / Mint / Fedora, no install needed.
+          Firefox shows it automatically. Chrome sometimes hides it; in that case
+          after granting permission open <code>pavucontrol</code>, find the browser
+          in the <em>Recording</em> tab, and set its input to <em>Monitor of &lt;Output&gt;</em>.</p>
+
+        <p class="help-os"><strong>Windows</strong> — this is the hardest case. Three options:
+        </p>
         <ul>
-          <li><strong>Microphone</strong> — easiest, just for testing</li>
-          <li><strong>Monitor of …</strong> (Linux) — captures everything playing on the system. Best quality.</li>
-          <li><strong>Stereo Mix / WASAPI loopback</strong> (Windows) — same idea, may need to enable in audio settings</li>
-          <li><strong>Line-in / USB audio interface</strong> — VJ setup with a mixer, turntable through a phono pre-amp</li>
+          <li>Enable <em>Stereo Mix</em> in the Sound Control Panel. Some laptops do not have it.</li>
+          <li>Install <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-Audio Cable</a> (free). Route your music app through it, then pick <em>CABLE Output</em> here.</li>
+          <li>Use a USB audio interface or a 3.5&nbsp;mm line-in cable into your computer's mic input.</li>
         </ul>
-        <p><strong>Share a browser tab</strong> taps audio straight from a browser tab (YouTube, Spotify Web). Cleanest signal. Works in Chrome / Brave / Edge. Firefox supports it on Windows and macOS but not on Linux. If your browser does not support it, use <strong>Connect audio</strong> + <em>Monitor of …</em> instead.</p>
+
+        <p class="help-os"><strong>macOS</strong> — no built-in option. Install
+          <a href="https://existential.audio/blackhole/" target="_blank" rel="noopener">BlackHole</a>
+          (free virtual audio driver), route audio to it in System Settings, then pick
+          <em>BlackHole 2ch</em> here.</p>
+
+        <h4>Hardware setup (any OS)</h4>
+        <p>
+          USB audio interface, mixer, turntable through a phono pre-amp, 3.5&nbsp;mm
+          line-in. Plug it in, pick the device from the dropdown.
+        </p>
       </aside>
 
       <p id="landingError" class="error hidden"></p>

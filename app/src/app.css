@@ -1232,10 +1232,44 @@ input[type="range"]::-moz-range-thumb {
   margin-bottom: 8px;
   color: var(--fg);
 }
+.help-panel h4 {
+  font-size: 0.85rem;
+  margin: 14px 0 6px;
+  color: var(--fg);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.help-panel p { margin: 6px 0; }
 .help-panel ul {
-  list-style: none;
-  margin: 8px 0;
+  list-style: disc;
+  margin: 6px 0 6px 20px;
   padding: 0;
 }
-.help-panel li { padding: 3px 0; }
+.help-panel li { padding: 2px 0; }
 .help-panel strong { color: var(--fg); }
+.help-panel em { color: var(--cool); font-style: normal; }
+.help-panel code {
+  background: var(--bg-deep);
+  color: var(--cool);
+  padding: 1px 5px;
+  font-size: 0.85em;
+  border-radius: 3px;
+}
+.help-panel a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-dim);
+}
+.help-panel a:hover { text-decoration-color: var(--accent); }
+.help-panel .help-os {
+  border-left: 2px solid var(--border);
+  padding-left: 10px;
+  margin: 8px 0;
+}
+.help-panel .help-bad {
+  color: #ff5566;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.82em;
+  letter-spacing: 0.06em;
+}
