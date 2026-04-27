@@ -42,6 +42,12 @@
   box-sizing: border-box;
 }
 
+html {
+  /* default browser root is 16px. Bumping to 17.5px scales every rem-
+     based size in the app by ~9%. Earlier feedback was that text was
+     hard to read, especially in the top bar and help panel. */
+  font-size: 17.5px;
+}
 html, body {
   width: 100%;
   height: 100%;
