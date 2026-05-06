@@ -18,11 +18,15 @@
 
 import * as THREE from 'three';
 import {
-  CLIP_PATHS, MIN_CLIP_MS, MAX_CLIP_MS, TRANSITION_MS,
+  CLIP_PATHS, TRANSITION_MS,
   MAX_BUFFER_WIDTH, MAX_BUFFER_HEIGHT,
   RING_SIZE, RING_W, RING_H,
   SHADER_FILES, SHADER_VARIANTS, CLIP_TO_SHADER,
 } from './config.js';
+
+// extra ms after the per-clip target duration before we force a switch
+// when no beat arrives. Without this the picture would freeze on silence.
+const SILENCE_GRACE_MS = 6000;
 import { ScrubRing }      from './scrub_ring.js';
 import { RenderPipeline } from './render_pipeline.js';
 
@@ -96,7 +100,7 @@ let videoCtxNext    = videoCanvasNext.getContext('2d');
 // AUDIO SMOOTH.
 // EMA-smoothed audio features for shaders. Bass/mid/high are three FFT
 // bands, centroid and flux are noisy raw, so they get filtered too.
-const smooth = { bass: 0, mid: 0, high: 0, centroid: 0, flux: 0, rms: 0 };
+const smooth = { bass: 0, mid: 0, high: 0, centroid: 0, flux: 0, loudness: 0 };
 
 // BEAT EVENTS
 let beatFlash = 0;
@@ -105,6 +109,12 @@ let zoomPunch = 0;
 // tempo-synced zoom ticks. Independent of onBeat detector, driven by BPM.
 let lastTempoBeat  = 0;
 let tempoTickCount = 0;
+
+// activeBlend = 1 when music is playing, 0 on silence. Mentor wanted the
+// module to chill out on silence (no zoom, no scrub, no tempo punches).
+// Fade in fast (~0.5s) and out slower (~2.5s) so a brief gap doesn't kill
+// momentum mid-track.
+let activeBlend = 1.0;
 
 // THREE.JS + PIPELINE
 let renderer, pipeline, scrubRing;
@@ -125,6 +135,34 @@ async function loadShaders() {
     })
   );
   return Object.fromEntries(entries);
+}
+
+// Read the parent sharedParams. The video iframe runs same-origin so this
+// always works when launched from app.html. Standalone fallback returns
+// undefined and callers default to "all clips on, 15s each".
+function getParentParams() {
+  return (window.parent && window.parent.sharedParams) || null;
+}
+
+// Returns the user-set clip duration (ms). Single global value (mentor
+// approved this simpler version), 15s default in standalone mode.
+function clipDurationMs() {
+  const params = getParentParams();
+  if (params && typeof params.clipDuration === 'number') {
+    return params.clipDuration;
+  }
+  return 15000;
+}
+
+// True if the user kept this clip enabled in the settings panel. Default
+// true so the standalone case still plays everything.
+function clipEnabled(clipIndex) {
+  const params = getParentParams();
+  if (params && Array.isArray(params.clipEnabled) &&
+      typeof params.clipEnabled[clipIndex] === 'boolean') {
+    return params.clipEnabled[clipIndex];
+  }
+  return true;
 }
 
 // Pick a pair from the clip's pool, then apply user locks.
@@ -178,8 +216,9 @@ async function start() {
   audio.onBeat = () => {
     if (prevOnBeat) prevOnBeat();
     beatFlash = 1.0;
+    // user-set clip duration from the top bar
     if (ready && transition.clipIndex === -1 &&
-        performance.now() - lastSwitchTime > MIN_CLIP_MS) {
+        performance.now() - lastSwitchTime > clipDurationMs()) {
       switchToNextClip();
     }
   };
@@ -290,7 +329,19 @@ function finalizeTransition() {
   scrubPhase = 0;
 }
 
-function switchToNextClip() { switchToClip((currentClipIndex + 1) % clips.length); }
+// Find the next enabled clip after currentClipIndex (wrap around). Skips
+// any clips the user turned off in the settings panel. Falls back to
+// staying on the current clip if all the others are disabled (the panel
+// already prevents zero-enabled, so this branch is only a safety net).
+function nextEnabledClipIndex() {
+  for (let step = 1; step <= clips.length; step++) {
+    const candidate = (currentClipIndex + step) % clips.length;
+    if (clipEnabled(candidate)) return candidate;
+  }
+  return currentClipIndex;
+}
+
+function switchToNextClip() { switchToClip(nextEnabledClipIndex()); }
 
 // PARENT API.
 // Parent top-bar UI can lock shader slots. null = auto (CLIP_TO_SHADER pool).
@@ -318,6 +369,7 @@ window.videoModule = {
       secondaryLocked: secondaryLock,
     };
   },
+  getCurrentClipIndex() { return currentClipIndex; },
 };
 
 // MAIN LOOP
@@ -325,10 +377,19 @@ window.videoModule = {
 function loop() {
   requestAnimationFrame(loop);
 
+  // If the user just unticked the currently playing clip in the parent
+  // settings, jump to the next enabled clip right away. Without this the
+  // disabled clip would keep playing until the regular duration timer
+  // fired - the user would think the toggle was broken.
+  if (ready && transition.clipIndex === -1 && !clipEnabled(currentClipIndex)) {
+    switchToNextClip();
+  }
+
   // Fallback switch on silence. Beats normally drive switches, but if no
-  // beat arrives within MAX_CLIP_MS (silence or detector missed it), force
-  // a switch.
-  if (transition.clipIndex === -1 && performance.now() - lastSwitchTime > MAX_CLIP_MS) {
+  // beat arrives within "duration + grace" (silence, or detector missed
+  // it), force a switch.
+  const silenceLimit = clipDurationMs() + SILENCE_GRACE_MS;
+  if (transition.clipIndex === -1 && performance.now() - lastSwitchTime > silenceLimit) {
     switchToNextClip();
   }
 
@@ -362,10 +423,11 @@ function loop() {
   smooth.bass += (Math.min(1, (features.bass / 255) * sens) - smooth.bass) * alpha;
   smooth.mid  += (Math.min(1, (features.mid  / 255) * sens) - smooth.mid)  * alpha;
   smooth.high += (Math.min(1, (features.high / 255) * sens) - smooth.high) * alpha;
-  // RMS computed locally. AudioAnalyzer keeps it internally for the mood
-  // mapper but does not expose it in features. Same formula as there.
-  const rmsRaw = (features.bass + features.mid + features.high) / (3 * 255);
-  smooth.rms += (Math.min(1, rmsRaw * sens) - smooth.rms) * alpha;
+  // loudness proxy spocitana stejne jako v AudioAnalyzeru (band-energy
+  // prumer). AudioAnalyzer si ji drzi interne pro mood mapper a ven ji
+  // neposila, takze tady musime spocitat svoji.
+  const loudnessRaw = (features.bass + features.mid + features.high) / (3 * 255);
+  smooth.loudness += (Math.min(1, loudnessRaw * sens) - smooth.loudness) * alpha;
 
   // centroid and flux also follow the responsiveness alpha, same as
   // bass/mid/high. They used to have fixed alphas (0.1 and 0.5) so the
@@ -375,8 +437,16 @@ function loop() {
   smooth.centroid += (normCentroid - smooth.centroid) * alpha;
   smooth.flux     += (normFlux     - smooth.flux)     * alpha;
 
+  // Idle detector. Raw loudness bez sensitivity, aby ho gain slider
+  // nemohl neumyslne drzet mimo idle. Fade up rychle, fade down pomalu.
+  const rawLoudness = (features.bass + features.mid + features.high) / (3 * 255);
+  const targetActive = rawLoudness > 0.04 ? 1.0 : 0.0;
+  const idleAlpha = targetActive > activeBlend ? 0.06 : 0.012;
+  activeBlend += (targetActive - activeBlend) * idleAlpha;
+
   // tempo-synced zoom. We tick ourselves from BPM (60000/bpm ms per beat).
-  if (features.bpm && features.bpm > 0) {
+  // Only fire when activeBlend is mostly up so silence really is silent.
+  if (features.bpm && features.bpm > 0 && activeBlend > 0.5) {
     const beatInterval = 60000 / features.bpm;
     const nowMs = performance.now();
     if (lastTempoBeat === 0) lastTempoBeat = nowMs;
@@ -388,6 +458,10 @@ function loop() {
         zoomPunch = 1.0;
       }
     }
+  } else if (activeBlend <= 0.5) {
+    // reset the timer when we drift back to idle so we don't fire a burst
+    // of catch-up ticks the instant the music comes back
+    lastTempoBeat = 0;
   }
 
   // beatFlash + zoomPunch decay scales with responsiveness. Smaller multi
@@ -400,10 +474,12 @@ function loop() {
   zoomPunch *= 1.0 - zoomPunchDecay;
 
   // Scrub source. For the scrub clip read from the ring, otherwise live video.
+  // Scrub speed scales with activeBlend - on silence the scrub almost stops
+  // instead of cycling at its idle BPM (90).
   let currentSourceTexture = videoTexture;
   if (isScrubClip && scrubRing.fill >= 2) {
     const bpmForScrub     = features.bpm || 90;
-    const cyclesPerSecond = (bpmForScrub / 60) * 1.5;
+    const cyclesPerSecond = (bpmForScrub / 60) * 1.5 * activeBlend;
     scrubPhase += (2 * Math.PI * cyclesPerSecond) / 60;
     const phaseSin = Math.sin(scrubPhase) * 0.5 + 0.5;
     const offset   = Math.floor(phaseSin * (scrubRing.fill - 1));
@@ -421,8 +497,8 @@ function loop() {
     bass: Math.min(1.5, smooth.bass * intensity),
     mid:  Math.min(1.5, smooth.mid  * intensity),
     high: Math.min(1.5, smooth.high * intensity),
-    flux: Math.min(1.5, smooth.flux * intensity),
-    rms:  Math.min(1.5, smooth.rms  * intensity),
+    flux:     Math.min(1.5, smooth.flux     * intensity),
+    loudness: Math.min(1.5, smooth.loudness * intensity),
   };
 
   // 1. current clip -> primary [-> secondary] -> targetA
@@ -450,10 +526,14 @@ function loop() {
   //   2) as the uIntensity uniform it drives the static look (saturation
   //      + vignette), so the user sees a change from the slider even on
   //      silence
+  // activeBlend scales the music-driven events (zoom punch, beat flash)
+  // so the polish shader knows when we are in idle and can damp the
+  // brightness breathing on top of that.
   const events = {
-    beatFlash: beatFlash * intensity,
-    zoomPunch: zoomPunch * intensity,
+    beatFlash: beatFlash * intensity * activeBlend,
+    zoomPunch: zoomPunch * intensity * activeBlend,
     intensity,
+    activeBlend,
   };
   pipeline.renderPolish(pipeline.targetC.texture, audioState, events, clipTime);
 

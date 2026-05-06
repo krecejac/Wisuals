@@ -1,7 +1,7 @@
 // Fragment shader: Kaleidoscope.
 // Convert to polar coords, fold the angle into N mirrored segments, then
 // back to cartesian. The result is the classic kaleidoscope symmetry.
-// Segment count is dynamic (driven by uRms), bass drives the rotation
+// Segment count is dynamic (driven by uLoudness), bass drives the rotation
 // angle of the whole scene. At the end we do a hue rotation + sat boost
 // so the mandalas "pulse with colour".
 precision highp float;
@@ -13,12 +13,11 @@ uniform float     uBass;
 uniform float     uMid;
 uniform float     uHigh;
 uniform float     uClipTime;
-// rms = average loudness (0..1). Drives the mandala complexity. Silence
-// = few segments, loud part = many. We used to have uArousal from the
-// MoodMapper here, but this module does not use mood. RMS does roughly
-// the same thing ("how much is going on") just without the harmonic /
-// emotional aspect.
-uniform float     uRms;
+// loudness proxy = prumer band magnitud (0..1). Hybe slozitosti mandaly:
+// ticho = malo segmentu, hlasite misto = vic. Drive tu byl uArousal z
+// MoodMapperu, ale tenhle modul mood nepouziva. Loudness dela skoro to
+// same ("kolik se toho deje"), jen bez harmonickeho / emocniho aspektu.
+uniform float     uLoudness;
 
 out vec4 outColor;
 
@@ -56,15 +55,15 @@ void main() {
   float angle  = atan(centered.y, centered.x);
   float radius = length(centered);
 
-  // Rotate the whole picture: bass + highs + rms, so a loud track rotates
-  // faster automatically without us having to chase the beat.
-  angle += uBass * 2.0 + uHigh * 4.0 + uRms * 1.5;
+  // Rotate the whole picture: bass + highs + loudness, so a loud track
+  // rotates faster automaticky bez nutnosti chytat beat.
+  angle += uBass * 2.0 + uHigh * 4.0 + uLoudness * 1.5;
 
-  // Segment count: rms gives the baseline (silence 4..5, loud 8..10) and
+  // Segment count: loudness gives the baseline (silence 4..5, loud 8..10) and
   // a slow sin breathes a bit more on top. round() so the count does not
   // change continuously between segments, otherwise the 6->7 transition
   // would just blink.
-  float baseSegments = 4.0 + uRms * 5.0;
+  float baseSegments = 4.0 + uLoudness * 5.0;
   float segments = round(baseSegments + 1.5 * sin(uClipTime * 0.2));
   float segmentAngle = 6.2831853 / segments;  // 2*PI / N
   angle = mod(angle, segmentAngle);

@@ -828,6 +828,12 @@ let smoothHigh = 0;
 let longBass = 0;
 let longHigh = 0;
 
+// activeBlend = 0 means "silence" (calm idle look), 1 means "music is playing".
+// Mentor wanted the visualiser to settle down on silence instead of running
+// at full speed. We fade in fast (~0.5s) when sound starts and out slow
+// (~2.5s) so a short gap in the music does not kill momentum.
+let activeBlend = 1.0;
+
 let scrollPos  = 0;
 let roadScroll = 0;   // road scroll offset, sent to the road shader
 let prevTime   = performance.now();
@@ -848,8 +854,20 @@ function animate() {
 
   readFFT();
 
-  const dz = SCROLL_SPEED * (GRID_D / (ROWS - 1)) * dt;
-  scrollPos += SCROLL_SPEED * dt;
+  // Idle detector: raw loudness bez sensitivity, aby slider nemohl
+  // nahodne vytlacit z idle. Fade in rychlejsi nez fade out, aby se viz
+  // rychle probrala, ale nevypla mezi skladbami.
+  const fNow = audioStarted ? analyzer.getFeatures() : null;
+  const rawLoudness = fNow ? (fNow.bass + fNow.high) / (2 * 255) : 0;
+  const targetActive = rawLoudness > 0.04 ? 1.0 : 0.0;
+  const idleAlpha = targetActive > activeBlend ? 0.06 : 0.012;
+  activeBlend += (targetActive - activeBlend) * idleAlpha;
+
+  // scroll speed dips to ~35% on silence. Doesn't go to 0 because a totally
+  // frozen terrain looks broken, mentor just wanted it calmer.
+  const scrollMul = 0.35 + 0.65 * activeBlend;
+  const dz = SCROLL_SPEED * scrollMul * (GRID_D / (ROWS - 1)) * dt;
+  scrollPos += SCROLL_SPEED * scrollMul * dt;
   roadScroll += dz; // match road scroll speed to terrain scroll
 
   while (scrollPos >= 1) {
@@ -862,7 +880,8 @@ function animate() {
   // slider params from parent app.js; fallback defaults if parent gave us nothing
   const params = (window.parent && window.parent.sharedParams) || { sensitivity: 1, responsiveness: 0.25, intensity: 1 };
 
-  const f        = audioStarted ? analyzer.getFeatures() : null;
+  // already fetched as fNow above for the idle detector, reuse it here
+  const f = fNow;
   // sensitivity multiplies bass/high before EMA. Clamp 2.0 leaves headroom
   // above 1.0 (with the old clamp at 1.0 the slider was basically dead).
   const bassNorm = f ? Math.min(f.bass / 255 * params.sensitivity, 2.0) : 0;

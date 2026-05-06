@@ -17,7 +17,6 @@
   const appView      = document.getElementById('app');
   const moduleFrame  = document.getElementById('moduleFrame');
   const topBar       = document.getElementById('topBar');
-  const debugHud     = document.getElementById('featuresPanel');
   const landingError = document.getElementById('landingError');
 
   const btnTabShare      = document.getElementById('btnTabShare');
@@ -30,7 +29,6 @@
   const connectPicker    = document.getElementById('connectPicker');
   const btnHelp          = document.getElementById('btnHelp');
   const helpPanel        = document.getElementById('helpPanel');
-  const btnDebug         = document.getElementById('btnDebug');
   const btnFullscreen    = document.getElementById('btnFullscreen');
   const btnExit          = document.getElementById('btnExit');
 
@@ -43,28 +41,59 @@
   const valResponsiveness = document.getElementById('valResponsiveness');
   const valIntensity      = document.getElementById('valIntensity');
 
-  const hudBpm      = document.getElementById('hudBpm');
-  const hudKey      = document.getElementById('hudKey');
-  const hudChord    = document.getElementById('hudChord');
-  const hudMood     = document.getElementById('hudMood');
-  const hudMoodDot  = document.getElementById('hudMoodDot');
-  const hudMoodNa   = document.getElementById('hudMoodNa');
-  const hudBass     = document.getElementById('hudBass');
-  const hudMid      = document.getElementById('hudMid');
-  const hudHigh     = document.getElementById('hudHigh');
-  const hudRms      = document.getElementById('hudRms');
-  const hudFlux     = document.getElementById('hudFlux');
-  const hudCentroid = document.getElementById('hudCentroid');
-  const hudBeatDot  = document.getElementById('hudBeatDot');
-  const hudChroma = Array.from(
-    document.querySelectorAll('#hudChroma .chroma-bar')
-  );
+  // The debug HUD (every hud* element + flux + chroma + tick loop) lives
+  // in debug_panel.js. We just construct it and call methods on it.
+  const debugPanel = new DebugPanel();
 
   const shaderPicker = document.getElementById('shaderPicker');
   const selPrimary   = document.getElementById('selPrimary');
   const selSecondary = document.getElementById('selSecondary');
   const retroPicker  = document.getElementById('retroPicker');
   const selScenery   = document.getElementById('selScenery');
+
+  // Module-2 extras (in the top bar, flow-only)
+  const flowPicker      = document.getElementById('flowPicker');
+  const sldBrightness   = document.getElementById('sldBrightness');
+  const sldContrast     = document.getElementById('sldContrast');
+  const valBrightness   = document.getElementById('valBrightness');
+  const valContrast     = document.getElementById('valContrast');
+
+  // Module-3 extras (in the top bar, video-only)
+  const sldClipDuration = document.getElementById('sldClipDuration');
+  const valClipDuration = document.getElementById('valClipDuration');
+  const btnClips        = document.getElementById('btnClips');
+  const clipPopover     = document.getElementById('clipPopover');
+  const clipListEl      = document.getElementById('clipList');
+
+  // Cog (settings panel: audio source swap)
+  const btnSettings    = document.getElementById('btnSettings');
+  const settingsPanel  = document.getElementById('settingsPanel');
+  const setSourceLabel = document.getElementById('setSourceLabel');
+  const setSourceConnectRow = document.getElementById('setSourceConnectRow');
+  const setSourceTabRow     = document.getElementById('setSourceTabRow');
+  const setDeviceSelect     = document.getElementById('setDeviceSelect');
+  const btnReshareTab       = document.getElementById('btnReshareTab');
+  const setSourceMsg        = document.getElementById('setSourceMsg');
+
+  // Module 3 clip names. Ordered the same as CLIP_PATHS in
+  // modules/video/config.js so an index here matches an index there. If a
+  // clip is added there, add a name here.
+  const VIDEO_CLIP_NAMES = [
+    'Clouds',
+    'Ink drops',
+    'Lines',
+    'Mandelbrot',
+    'Sea',
+    'Timelapse',
+    'Betty Boop',
+    'Felix the Cat',
+    'Superman',
+    'Steamboat Willie',
+  ];
+  // single global duration for all clips. Mentor wanted per-clip but we
+  // dropped it once the UI got too crowded - one slider in the top bar
+  // covers the same need.
+  const DEFAULT_CLIP_DURATION_MS = 15000;
 
   // shared state with the iframe modules. Iframes read these via
   // window.parent.sharedAudio / sharedParams (same-origin).
@@ -74,6 +103,17 @@
     responsiveness: parseFloat(sldResponsiveness.value),
     intensity:      parseFloat(sldIntensity.value),
     scenery:        selScenery.value,   // 'auto' | 'mountains' | 'city' | 'palms'
+    // Module 2 image filters (projector mode). Defaults boosted slightly
+    // because projector output usually washes out colours, so the user
+    // already sees a punchier image without touching the sliders.
+    brightness:     1.2,
+    contrast:       1.2,
+    // Module 3: which clips may play + how long each clip stays before
+    // a switch. clipDuration is a single value used for all clips (mentor
+    // approved this simplification). The video module reads both via
+    // window.parent.sharedParams every loop iteration.
+    clipEnabled:    VIDEO_CLIP_NAMES.map(() => true),
+    clipDuration:   DEFAULT_CLIP_DURATION_MS,
   };
 
   const MODULE_PATHS = {
@@ -84,23 +124,8 @@
   const DEFAULT_MODULE = 'retro';
   const HIDE_DELAY_MS  = 3000;
 
-  // Per-module transitive closure of features used. Even features used
-  // through intermediate steps count (mood needs bpm+rms+centroid+chord,
-  // so a module that reads mood also has those flagged).
-  // false means "n/a" in the panel (grey bar) so the user sees the module
-  // does not use that feature.
-  const MODULE_FEATURES = {
-    // retro: bass/high/bpm/key/beat directly, flux via bpm, chroma via key
-    retro: { bpm: true, key: true, chord: false, mood: false, bass: true, mid: false, high: true, beat: true, rms: false, flux: true, centroid: false, chroma: true },
-    // flow uses everything (mood + harmonic too)
-    flow:  { bpm: true, key: true, chord: true,  mood: true,  bass: true, mid: true,  high: true, beat: true, rms: true,  flux: true, centroid: true,  chroma: true },
-    // video uses everything except mood and harmonic (chord/key/chroma)
-    video: { bpm: true, key: false, chord: false, mood: false, bass: true, mid: true,  high: true, beat: true, rms: true,  flux: true, centroid: true,  chroma: false },
-  };
-
   let currentModule = null;
   let hideTimer     = null;
-  let debugVisible  = false;
 
   // audio start handlers
 
@@ -280,9 +305,43 @@
     }
   });
 
+  // INPUT PROXY.
+  // The AudioAnalyzer reads from a single MediaStream we hand it at
+  // start. Without a proxy, switching the microphone or re-sharing a tab
+  // would force us to rebuild the analyzer (and lose BPM history etc.) or
+  // restart the iframe modules (they cache the analyzer reference).
+  //
+  // Instead I create a "virtual" stream up front: an AudioContext +
+  // MediaStreamDestination. Whatever real input the user picks (mic, line-
+  // in, shared tab) connects into that destination, and the analyzer just
+  // listens to the destination's stream forever. To swap, we disconnect
+  // the old MediaStreamSource and connect a new one - the analyzer never
+  // notices.
+  let inputProxyCtx    = null;
+  let inputProxySource = null;
+  let inputProxyDest   = null;
+
+  function ensureInputProxy() {
+    if (inputProxyCtx) return;
+    inputProxyCtx  = new AudioContext();
+    inputProxyDest = inputProxyCtx.createMediaStreamDestination();
+  }
+
+  function feedProxyFrom(stream) {
+    ensureInputProxy();
+    if (inputProxySource) {
+      try { inputProxySource.disconnect(); } catch (err) { /* already disconnected */ }
+    }
+    inputProxySource = inputProxyCtx.createMediaStreamSource(stream);
+    inputProxySource.connect(inputProxyDest);
+  }
+
   async function startAudio(stream) {
+    feedProxyFrom(stream);
     const analyzer = new AudioAnalyzer();
-    const ok = await analyzer.start(stream);
+    // analyzer pulls from the proxy stream, not the raw input - so future
+    // input swaps don't need to touch the analyzer
+    const ok = await analyzer.start(inputProxyDest.stream);
     if (!ok) {
       showError('Audio failed to start. Check browser permissions.');
       return;
@@ -294,7 +353,7 @@
     if (analyzer._beatTracker) {
       const origBeatCallback = analyzer._beatTracker.onBeat;
       analyzer._beatTracker.onBeat = () => {
-        lastBeatTime = performance.now();
+        debugPanel.pulseBeat();
         if (origBeatCallback) origBeatCallback();
       };
     }
@@ -322,7 +381,7 @@
     appView.classList.add('active');
     loadModule(DEFAULT_MODULE);
     startAutoHide();
-    startHudLoop();
+    debugPanel.start(() => appView.classList.contains('active'));
   }
 
   function exitApp() {
@@ -359,7 +418,7 @@
     preparedSource = null;
 
     stopAutoHide();
-    hideDebug();
+    debugPanel.hide();
 
     appView.classList.remove('active');
     landingView.classList.add('active');
@@ -424,15 +483,37 @@
   function loadModule(name) {
     if (!MODULE_PATHS[name] || name === currentModule) return;
     currentModule = name;
+    debugPanel.setModule(name);
     showLoader(name);
     moduleFrame.src = MODULE_PATHS[name];
     for (const btn of modButtons) {
       btn.classList.toggle('active', btn.dataset.module === name);
     }
-    // shader picker only for modules exposing the videoModule API (video for now)
+    // shader picker (primary/secondary + clip duration + Clips button) - video only
     shaderPicker.classList.toggle('hidden', name !== 'video');
     // scenery picker only for the retro module
     retroPicker.classList.toggle('hidden', name !== 'retro');
+    // brightness/contrast picker only for the flow (particle) module
+    flowPicker.classList.toggle('hidden',  name !== 'flow');
+
+    // close the clip popover whenever we leave the video module
+    if (name !== 'video') clipPopover.classList.add('hidden');
+
+    // Brightness/contrast is a CSS filter on the iframe. Mentor said the
+    // particle module looks washed out on projectors, so the user can dial
+    // it in. We only apply the filter when on module 2, so it does not
+    // mess with the other modules.
+    applyImageFilter();
+  }
+
+  function applyImageFilter() {
+    if (currentModule === 'flow') {
+      const brightness = window.sharedParams.brightness;
+      const contrast   = window.sharedParams.contrast;
+      moduleFrame.style.filter = `brightness(${brightness}) contrast(${contrast})`;
+    } else {
+      moduleFrame.style.filter = '';
+    }
   }
 
   selScenery.addEventListener('change', () => {
@@ -467,12 +548,46 @@
 
   // sliders
 
-  function wireSlider(slider, valEl, key) {
+  // default values, used by the reset feature (double-click on a slider).
+  // I keep them in one place so I don't accidentally drift from the values
+  // baked into the HTML "value" attributes.
+  const SLIDER_DEFAULTS = {
+    sensitivity:    1.0,
+    responsiveness: 0.25,
+    intensity:      1.0,
+    // module 2 image filters. Bumped above 1.0 so projectors still look
+    // OK before the user touches anything.
+    brightness:     1.2,
+    contrast:       1.2,
+  };
+
+  // Optional onChange runs after the value lands in sharedParams. Used by
+  // the brightness/contrast sliders to refresh the iframe CSS filter.
+  function wireSlider(slider, valEl, key, onChange) {
     const update = () => {
       const value = parseFloat(slider.value);
       window.sharedParams[key] = value;
       valEl.textContent = value.toFixed(2);
+      if (onChange) onChange(value);
     };
+
+    // grey tick on the slider track at the default position. Computed once
+    // at startup and exposed as a CSS variable (--default-pos) so the
+    // gradient in app.css can paint a thin marker there.
+    const sliderMin = parseFloat(slider.min);
+    const sliderMax = parseFloat(slider.max);
+    const defaultValue = SLIDER_DEFAULTS[key];
+    const defaultPercent = ((defaultValue - sliderMin) / (sliderMax - sliderMin)) * 100;
+    slider.style.setProperty('--default-pos', defaultPercent + '%');
+    slider.title = 'Double-click to reset to default';
+
+    // double-click resets to the default value. Mentor wanted a quick way
+    // back to "normal" without the user having to remember the number.
+    slider.addEventListener('dblclick', () => {
+      slider.value = String(defaultValue);
+      update();
+    });
+
     slider.addEventListener('input', update);
     update();
   }
@@ -480,6 +595,227 @@
   wireSlider(sldSensitivity,    valSensitivity,    'sensitivity');
   wireSlider(sldResponsiveness, valResponsiveness, 'responsiveness');
   wireSlider(sldIntensity,      valIntensity,      'intensity');
+
+  // Module 2 sliders. Same wiring as the audio sliders but pass a callback
+  // so the iframe's CSS filter updates whenever brightness/contrast change.
+  wireSlider(sldBrightness, valBrightness, 'brightness', applyImageFilter);
+  wireSlider(sldContrast,   valContrast,   'contrast',   applyImageFilter);
+
+  // Module 3 single clip duration slider. Display in seconds, store in ms.
+  SLIDER_DEFAULTS.clipDuration = DEFAULT_CLIP_DURATION_MS;
+  const fmtDuration = (ms) => (ms / 1000).toFixed(1) + ' s';
+  function wireClipDuration() {
+    const sliderMin = parseFloat(sldClipDuration.min);
+    const sliderMax = parseFloat(sldClipDuration.max);
+    const defPct = ((DEFAULT_CLIP_DURATION_MS - sliderMin) / (sliderMax - sliderMin)) * 100;
+    sldClipDuration.style.setProperty('--default-pos', defPct + '%');
+    sldClipDuration.title = 'Double-click to reset to default';
+    const update = () => {
+      const value = parseInt(sldClipDuration.value, 10);
+      window.sharedParams.clipDuration = value;
+      valClipDuration.textContent = fmtDuration(value);
+    };
+    sldClipDuration.addEventListener('input', update);
+    sldClipDuration.addEventListener('dblclick', () => {
+      sldClipDuration.value = String(DEFAULT_CLIP_DURATION_MS);
+      update();
+    });
+    update();
+  }
+  wireClipDuration();
+
+  // The three right-side panels (Features, Settings, Clips) are mutually
+  // exclusive - opening one closes the others. User feedback was that
+  // stacking them looked bad, so we just kick the others out instead.
+  const featuresPanelEl = document.getElementById('featuresPanel');
+
+  function closeClipPopover() {
+    clipPopover.classList.add('hidden');
+    btnClips.classList.remove('active');
+  }
+  function closeSettings() {
+    settingsPanel.classList.add('hidden');
+    btnSettings.classList.remove('active');
+  }
+
+  btnSettings.addEventListener('click', () => {
+    closeClipPopover();
+    if (debugPanel.visible) debugPanel.hide();
+    settingsPanel.classList.toggle('hidden');
+    btnSettings.classList.toggle('active', !settingsPanel.classList.contains('hidden'));
+    if (!settingsPanel.classList.contains('hidden')) {
+      refreshSourcePanel();
+    }
+  });
+
+  btnClips.addEventListener('click', () => {
+    closeSettings();
+    if (debugPanel.visible) debugPanel.hide();
+    clipPopover.classList.toggle('hidden');
+    btnClips.classList.toggle('active', !clipPopover.classList.contains('hidden'));
+  });
+
+  // Features panel is toggled by debug_panel.js, which we don't own. Watch
+  // its class so we can also close the others when features opens.
+  new MutationObserver(() => {
+    if (!featuresPanelEl.classList.contains('hidden')) {
+      closeSettings();
+      closeClipPopover();
+    }
+  }).observe(featuresPanelEl, { attributes: true, attributeFilter: ['class'] });
+
+  // Refresh the source-swap UI to match the current source mode. Called
+  // every time the panel opens so the device list stays fresh (devices
+  // can be plugged/unplugged while the app is running).
+  async function refreshSourcePanel() {
+    setSourceLabel.textContent = footPick.textContent || '-';
+    setSourceMsg.classList.add('hidden');
+    setSourceMsg.textContent = '';
+    setSourceMsg.classList.remove('error');
+
+    // Show the row that matches the current source mode. The other row
+    // is hidden so the user only sees the action that makes sense for
+    // their setup.
+    setSourceConnectRow.classList.toggle('hidden', preparedSource !== 'connect');
+    setSourceTabRow.classList.toggle('hidden',     preparedSource !== 'tab');
+
+    if (preparedSource === 'connect') {
+      // Re-enumerate devices on every open. The user may have plugged in
+      // a USB interface since the last refresh.
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const inputs  = devices.filter(d => d.kind === 'audioinput');
+        const currentId = audioDeviceSel.value;
+        setDeviceSelect.innerHTML = inputs.map((d, idx) =>
+          `<option value="${d.deviceId}"${d.deviceId === currentId ? ' selected' : ''}>${d.label || 'Input ' + (idx + 1)}</option>`
+        ).join('');
+      } catch (err) {
+        showSourceMessage('Could not list inputs.', true);
+      }
+    }
+  }
+
+  function showSourceMessage(text, isError) {
+    setSourceMsg.textContent = text;
+    setSourceMsg.classList.remove('hidden');
+    setSourceMsg.classList.toggle('error', !!isError);
+  }
+
+  // SOURCE SWAP - microphone / line-in.
+  // User picked a different device in the dropdown. Open the new stream,
+  // route it through the proxy, then stop the tracks of the old stream.
+  // The AudioAnalyzer keeps running through all of this.
+  setDeviceSelect.addEventListener('change', async () => {
+    const newId = setDeviceSelect.value;
+    let newStream;
+    try {
+      newStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: { exact: newId },
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl:  false,
+        },
+        video: false,
+      });
+    } catch (err) {
+      showSourceMessage('Could not open that input.', true);
+      return;
+    }
+    feedProxyFrom(newStream);
+    if (preparedStream) {
+      preparedStream.getTracks().forEach(t => t.stop());
+    }
+    preparedStream = newStream;
+    const label = setDeviceSelect.options[setDeviceSelect.selectedIndex].textContent;
+    footPick.textContent = label;
+    setSourceLabel.textContent = label;
+    showSourceMessage('Switched.');
+    // also keep the landing-page select in sync so a later Exit + relaunch
+    // shows the right device pre-selected
+    audioDeviceSel.value = newId;
+  });
+
+  // SOURCE SWAP - shared browser tab.
+  // User wants to share a different tab than the one they originally
+  // picked. Same getDisplayMedia flow as the landing page; on success we
+  // route the new stream into the proxy and tear down the old one.
+  btnReshareTab.addEventListener('click', async () => {
+    let displayStream;
+    try {
+      displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,  // Chrome requires video to be requested for the picker
+        audio: true,
+      });
+    } catch (err) {
+      if (err.name !== 'NotAllowedError') {
+        showSourceMessage('Sharing failed.', true);
+      }
+      return;
+    }
+    const audioTracks = displayStream.getAudioTracks();
+    if (audioTracks.length === 0) {
+      displayStream.getTracks().forEach(t => t.stop());
+      showSourceMessage('No audio in that tab. Tick "Share tab audio".', true);
+      return;
+    }
+    displayStream.getVideoTracks().forEach(t => t.stop());
+    const audioOnlyStream = new MediaStream(audioTracks);
+
+    // boost like the landing-page path does (compresion compensation).
+    // Replaces the old tab booster context if any.
+    if (tabBoostCtx) { tabBoostCtx.close().catch(() => {}); tabBoostCtx = null; }
+    const boosted = boostTabStream(audioOnlyStream);
+
+    feedProxyFrom(boosted);
+    if (preparedStream) {
+      preparedStream.getTracks().forEach(t => t.stop());
+    }
+    preparedStream = boosted;
+    footPick.textContent = 'shared browser tab';
+    setSourceLabel.textContent = 'shared browser tab';
+    showSourceMessage('Switched to a new tab.');
+  });
+
+  // Build module 3 clip list once. Each row is a single checkbox + label;
+  // the per-clip duration sliders are gone, replaced by one global slider
+  // in the top bar.
+  function buildClipList() {
+    clipListEl.innerHTML = '';
+    VIDEO_CLIP_NAMES.forEach((clipName, clipIndex) => {
+      const row = document.createElement('div');
+      row.className = 'clip-row';
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = 'clip-checkbox';
+      checkbox.checked = window.sharedParams.clipEnabled[clipIndex];
+      checkbox.id = 'clipChk' + clipIndex;
+
+      const label = document.createElement('label');
+      label.className = 'clip-name';
+      label.htmlFor = checkbox.id;
+      label.textContent = (clipIndex + 1) + '. ' + clipName;
+
+      checkbox.addEventListener('change', () => {
+        // need at least one enabled clip - if the user is about to disable
+        // the last one, undo the change.
+        const enabled = window.sharedParams.clipEnabled.slice();
+        enabled[clipIndex] = checkbox.checked;
+        if (!enabled.some(Boolean)) {
+          checkbox.checked = true;
+          return;
+        }
+        window.sharedParams.clipEnabled[clipIndex] = checkbox.checked;
+        row.classList.toggle('disabled', !checkbox.checked);
+      });
+
+      row.appendChild(checkbox);
+      row.appendChild(label);
+      clipListEl.appendChild(row);
+    });
+  }
+  buildClipList();
 
   // shader picker (video module)
 
@@ -581,220 +917,6 @@
     if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
     topBar.classList.remove('hidden');
     document.body.classList.remove('cursor-hidden');
-  }
-
-  // debug HUD
-
-  function showDebug() {
-    debugVisible = true;
-    debugHud.classList.remove('hidden');
-    btnDebug.classList.add('active');
-  }
-
-  function hideDebug() {
-    debugVisible = false;
-    debugHud.classList.add('hidden');
-    btnDebug.classList.remove('active');
-  }
-
-  btnDebug.addEventListener('click', () => {
-    if (debugVisible) hideDebug();
-    else              showDebug();
-  });
-
-  // helper: show real value when the module uses the feature, else "n/a"
-  function setTextVal(el, used, realText) {
-    if (used) {
-      el.textContent = realText;
-      el.classList.remove('na');
-    } else {
-      el.textContent = 'n/a';
-      el.classList.add('na');
-    }
-  }
-
-  // flux sparkline (scrolling history).
-  // Ring buffer of recent flux samples drawn into the hudFlux canvas.
-  const FLUX_HISTORY_LEN = 90;
-  const fluxHistory = new Float32Array(FLUX_HISTORY_LEN);
-  let fluxHead = 0;
-  const fluxCtx = hudFlux ? hudFlux.getContext('2d') : null;
-  // flux is roughly 0..30 but in calm parts often 0..3, so we keep a
-  // dynamic max from the recent history instead of a fixed scale
-  let fluxMaxRecent = 1;
-
-  function pushFlux(value) {
-    fluxHistory[fluxHead] = value;
-    fluxHead = (fluxHead + 1) % FLUX_HISTORY_LEN;
-    // adaptive max from history, floor 1, slow decay
-    let peak = 1;
-    for (let i = 0; i < FLUX_HISTORY_LEN; i++) {
-      if (fluxHistory[i] > peak) peak = fluxHistory[i];
-    }
-    fluxMaxRecent = fluxMaxRecent * 0.95 + peak * 0.05;
-  }
-
-  function drawFluxSpark() {
-    if (!fluxCtx) return;
-    const width  = hudFlux.width;
-    const height = hudFlux.height;
-    fluxCtx.clearRect(0, 0, width, height);
-    fluxCtx.fillStyle = '#d266ff';
-    const barW = width / FLUX_HISTORY_LEN;
-    for (let i = 0; i < FLUX_HISTORY_LEN; i++) {
-      // oldest sample on the left, newest on the right
-      const ringIdx = (fluxHead + i) % FLUX_HISTORY_LEN;
-      const norm    = fluxHistory[ringIdx] / Math.max(1, fluxMaxRecent);
-      const barH    = Math.max(1, norm * height);
-      fluxCtx.fillRect(i * barW, height - barH, barW - 0.5, barH);
-    }
-  }
-
-  function drawFluxNa() {
-    if (!fluxCtx) return;
-    const width  = hudFlux.width;
-    const height = hudFlux.height;
-    fluxCtx.clearRect(0, 0, width, height);
-    fluxCtx.fillStyle = '#1c1c22';
-    fluxCtx.fillRect(0, 0, width, height);
-    fluxCtx.fillStyle = '#555';
-    fluxCtx.font = 'italic 10px ui-monospace, monospace';
-    fluxCtx.textAlign = 'center';
-    fluxCtx.textBaseline = 'middle';
-    fluxCtx.fillText('n/a', width / 2, height / 2);
-  }
-
-  // beat indicator: timestamp of last detected beat
-  // (analyzer.onBeat callback updates this; HUD reads it each frame)
-  let lastBeatTime = 0;
-  const BEAT_FLASH_MS = 150;
-
-  // bar fill: value is normalized to range, clipped to [0, 100] %
-  function setBarVal(el, used, value, range = 255) {
-    if (used) {
-      const pct = Math.min(100, Math.max(0, (value / range) * 100));
-      el.style.width = pct.toFixed(0) + '%';
-      el.classList.remove('na');
-    } else {
-      el.style.width = '100%';
-      el.classList.add('na');
-    }
-  }
-
-  function startHudLoop() {
-    const tick = () => {
-      // stop rendering once we leave app view (e.g. after exit)
-      if (!appView.classList.contains('active')) return;
-      requestAnimationFrame(tick);
-
-      if (!debugVisible || !window.sharedAudio) return;
-
-      const features = window.sharedAudio.getFeatures();
-      const map = MODULE_FEATURES[currentModule] || {};
-
-      setTextVal(hudBpm, map.bpm,
-        features.bpm ? Math.round(features.bpm) : '-');
-      setTextVal(hudKey, map.key,
-        features.key || '-');
-      setTextVal(hudChord, map.chord,
-        features.chord || '-');
-
-      if (map.mood) {
-        // quadrant() returns "happy / excited" etc. Show just the first word.
-        const qShort = (features.quadrant || '').split(' / ')[0] || '-';
-        const moodClass = qShort.replace(/[^a-z]/gi, '').toLowerCase() || 'none';
-        hudMood.textContent = qShort;
-        hudMood.className = 'dbg-val mood-' + moodClass;
-
-        // 2D Russell plot: valence/arousal are in [-1, 1]. Map valence to x
-        // (0..100%), arousal to y with flipped axis (top = high arousal).
-        const val = features.valence || 0;
-        const aro = features.arousal || 0;
-        hudMoodDot.style.left = ((val + 1) * 50).toFixed(1) + '%';
-        hudMoodDot.style.top  = ((1 - aro) * 50).toFixed(1) + '%';
-        hudMoodDot.className  = 'mood-dot mood-' + moodClass;
-        hudMoodDot.style.opacity = '1';
-        hudMoodNa.classList.add('hidden');
-      } else {
-        // mood is unused by this module. Show a clear "not designed" overlay
-        // across the whole plot, so the user knows the blank plot isn't a bug.
-        hudMood.textContent = 'n/a';
-        hudMood.className = 'dbg-val na';
-        hudMoodDot.style.opacity = '0';
-        hudMoodNa.classList.remove('hidden');
-      }
-
-      setBarVal(hudBass, map.bass, features.bass, 255);
-      setBarVal(hudMid,  map.mid,  features.mid,  255);
-      setBarVal(hudHigh, map.high, features.high, 255);
-
-      // RMS: 0..1 range, computed from band averages
-      const rms = (features.bass + features.mid + features.high) / (3 * 255);
-      setBarVal(hudRms, map.rms, rms, 1);
-
-      // Centroid: position dot on low<->high scale (centroid in Hz / 5000)
-      if (hudCentroid) {
-        if (map.centroid) {
-          hudCentroid.classList.remove('na');
-          const cFreq = features.centroid || 0;
-          const pct = Math.min(100, Math.max(0, (cFreq / 5000) * 100));
-          hudCentroid.style.left = pct.toFixed(1) + '%';
-        } else {
-          hudCentroid.classList.add('na');
-          hudCentroid.style.left = '50%';
-        }
-      }
-
-      // Flux: scrolling sparkline if used, n/a placeholder otherwise
-      if (map.flux) {
-        hudFlux.classList.remove('na');
-        pushFlux(features.flux || 0);
-        drawFluxSpark();
-      } else {
-        hudFlux.classList.add('na');
-        drawFluxNa();
-      }
-
-      // Chroma: 12 vertical bars, dominant note highlighted, n/a means greyed
-      if (map.chroma && features.chroma && hudChroma.length === 12) {
-        let dominantIdx = 0, dominantVal = 0;
-        for (let i = 0; i < 12; i++) {
-          if (features.chroma[i] > dominantVal) { dominantVal = features.chroma[i]; dominantIdx = i; }
-        }
-        for (let i = 0; i < 12; i++) {
-          const norm = Math.min(1, Math.max(0, features.chroma[i] || 0));
-          hudChroma[i].style.height = (norm * 100).toFixed(0) + '%';
-          hudChroma[i].classList.toggle('dom', i === dominantIdx && dominantVal > 0.05);
-          hudChroma[i].classList.remove('na');
-        }
-      } else {
-        for (const bar of hudChroma) {
-          bar.style.height = '20%';
-          bar.classList.add('na');
-          bar.classList.remove('dom');
-        }
-      }
-
-      // Beat indicator. Flashes for BEAT_FLASH_MS after each detected beat.
-      // We use lastBeatTime (set by analyzer.onBeat) instead of features.isBeat
-      // because the polling read can miss the one-frame flag.
-      if (map.beat) {
-        hudBeatDot.classList.remove('na');
-        const since = performance.now() - lastBeatTime;
-        if (since < BEAT_FLASH_MS) {
-          hudBeatDot.classList.add('on');
-          hudBeatDot.style.width = '100%';
-        } else {
-          hudBeatDot.classList.remove('on');
-          hudBeatDot.style.width = '20%';
-        }
-      } else {
-        hudBeatDot.classList.add('na');
-        hudBeatDot.classList.remove('on');
-        hudBeatDot.style.width = '100%';
-      }
-    };
-    tick();
   }
 
   // fullscreen

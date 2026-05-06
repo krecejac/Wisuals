@@ -20,6 +20,9 @@ uniform float     uClipTime;
 // 2.0 = vivid and high contrast. Changes saturation and vignette depth
 // even without audio.
 uniform float     uIntensity;
+// 0 on silence, 1 when the music is playing. Damps the things that pulse
+// "by themselves" so the visualiser does not party while there is no sound.
+uniform float     uActiveBlend;
 
 out vec4 outColor;
 
@@ -55,8 +58,9 @@ void main() {
   float dist = length(uv - 0.5);
   color *= 1.0 - dist * (0.35 + uIntensity * 0.25);
 
-  // slow brightness breathing (sin over clip time)
-  float breathing = sin(uClipTime * 0.5) * 0.03;
+  // slow brightness breathing (sin over clip time). Damped on silence so
+  // the image goes calm when nothing is playing.
+  float breathing = sin(uClipTime * 0.5) * 0.03 * uActiveBlend;
   color *= 1.0 + breathing;
 
   // Beat flash: mild brightness pulse on the beat. Kept low (0.08) so it

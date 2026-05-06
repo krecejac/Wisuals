@@ -53,7 +53,7 @@ export class RenderPipeline {
         // of per-shader paths. An unused uniform just gets optimised away.
         uFlux:          { value: 0 },  // 0..1, transient energy (spectral flux)
         uCentroid:      { value: 0 },  // 0..1, normalised "brightness" of sound
-        uRms:           { value: 0 },  // 0..1, average loudness across all bands
+        uLoudness:      { value: 0 },  // 0..1, average loudness across all bands
       },
     }));
 
@@ -83,13 +83,16 @@ export class RenderPipeline {
       fragmentShader: shaderSources.polish,
       glslVersion:    THREE.GLSL3,
       uniforms: {
-        iResolution: { value: resolution.clone() },
-        iChannel0:   { value: this.targetC.texture },
-        uBeatFlash:  { value: 0 },
-        uZoomPunch:  { value: 0 },
-        uBass:       { value: 0 },
-        uClipTime:   { value: 0 },
-        uIntensity:  { value: 1.0 },
+        iResolution:  { value: resolution.clone() },
+        iChannel0:    { value: this.targetC.texture },
+        uBeatFlash:   { value: 0 },
+        uZoomPunch:   { value: 0 },
+        uBass:        { value: 0 },
+        uClipTime:    { value: 0 },
+        uIntensity:   { value: 1.0 },
+        // 0 = silence, 1 = music playing. Used to damp brightness breathing
+        // and similar live-feeling things when nothing is happening.
+        uActiveBlend: { value: 1.0 },
       },
     });
   }
@@ -133,7 +136,7 @@ export class RenderPipeline {
     material.uniforms.uClipTime.value = clipTime;
     material.uniforms.uFlux.value     = audio.flux;
     material.uniforms.uCentroid.value = audio.centroid;
-    material.uniforms.uRms.value      = audio.rms;
+    material.uniforms.uLoudness.value = audio.loudness;
   }
 
   // primary -> destTarget, or primary -> targetPre -> secondary -> destTarget.
@@ -165,12 +168,13 @@ export class RenderPipeline {
 
   renderPolish(sourceTexture, audio, events, clipTime) {
     const u = this.polishMaterial.uniforms;
-    u.iChannel0.value  = sourceTexture;
-    u.uBeatFlash.value = events.beatFlash;
-    u.uZoomPunch.value = events.zoomPunch;
-    u.uBass.value      = audio.bass;
-    u.uClipTime.value  = clipTime;
-    u.uIntensity.value = events.intensity;
+    u.iChannel0.value    = sourceTexture;
+    u.uBeatFlash.value   = events.beatFlash;
+    u.uZoomPunch.value   = events.zoomPunch;
+    u.uBass.value        = audio.bass;
+    u.uClipTime.value    = clipTime;
+    u.uIntensity.value   = events.intensity;
+    u.uActiveBlend.value = events.activeBlend;
     this.drawPass(this.polishMaterial, null);
   }
 

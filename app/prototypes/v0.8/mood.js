@@ -58,7 +58,8 @@ const CENT_HIGH = 4000;   // bright/treble   → arousal ≈ +1
 class MoodMapper {
   constructor() {
     this._chordLog = [];          // [{t, root, mode}] — sliding window
-    this._keyMode  = 0;           // +1 dur, -1 mol, 0 unknown
+    this._keyMode       = 0;      // smoothed value used in valence formula
+    this._keyModeTarget = 0;      // raw step from key detector (+1 dur, -1 mol, 0 unknown)
     this._bpm      = 0;
 
     // BPM stabilizace — median + octave lock
@@ -74,6 +75,10 @@ class MoodMapper {
     this._rms      = 0;
     this._centroid = 0;
 
+    // EMA factor for keyMode smoothing. Default ~2.3s half-life. Consumer
+    // modules can crank this up to bypass smoothing (responsiveness slider).
+    this.keySmooth = 0.005;
+
     /** Voláno při aktualizaci (valence, arousal, details). */
     this.onMood = null;
   }
@@ -83,9 +88,11 @@ class MoodMapper {
   /** Z key_hpcp.js onKey — name je "C dur" / "C mol". */
   onKeyUpdate(name /*, corr, top, stable*/) {
     if (!name) return;
-    if (name.endsWith(' dur'))      this._keyMode =  1;
-    else if (name.endsWith(' mol')) this._keyMode = -1;
-    else                            this._keyMode =  0;
+    // Just store the target. The smoothing happens per frame in compute()
+    // so a sudden dur->mol flip does not yank valence by 1.0 in one step.
+    if (name.endsWith(' dur'))      this._keyModeTarget =  1;
+    else if (name.endsWith(' mol')) this._keyModeTarget = -1;
+    else                            this._keyModeTarget =  0;
   }
 
   /** Z chord.js onChord — { name, root, mode, corr }. Jen stabilní akordy! */
@@ -157,6 +164,13 @@ class MoodMapper {
       this._rms      += ((audio.rms      || 0) - this._rms)      * α;
       this._centroid += ((audio.centroid  || 0) - this._centroid) * α;
     }
+
+    // ── Smooth keyMode toward its target ───────────────────────────────────
+    // Default half-life ~2.3s — slow enough that even when key detector
+    // wobbles every measure, the smoothed value stays near zero instead of
+    // pinging between +1 and -1. Consumer can override this.keySmooth to
+    // bring back instant tracking at high responsiveness.
+    this._keyMode += (this._keyModeTarget - this._keyMode) * this.keySmooth;
 
     // ── Arousal: tempo + loudness + brightness ─────────────────────────────
     const tempoNorm = this._bpm > 0

@@ -7,11 +7,11 @@
  *   arousal ∈ [-1, +1]  = tempo + loudness + brightness
  *   valence ∈ [-1, +1]  = mode + harmonic content
  *
- *   arousal = w_tempo·tempo_norm + w_rms·rms_norm + w_cent·centroid_norm
- *     tempo_norm = clamp((BPM - 120) / 60, -1, 1)
- *     rms_norm   = clamp(rms * 2 - 1, -1, 1)          — loudness (0..1 → -1..+1)
- *     cent_norm  = clamp((centroid - 500) / 1750 * 2 - 1, -1, 1)  — brightness
- *     w_tempo = 0.35, w_rms = 0.40, w_cent = 0.25
+ *   arousal = w_tempo·tempo_norm + w_loudness·loudness_norm + w_cent·centroid_norm
+ *     tempo_norm    = clamp((BPM - 120) / 60, -1, 1)
+ *     loudness_norm = clamp(loudness * 2 - 1, -1, 1)   — band-energy proxy (0..1 → -1..+1)
+ *     cent_norm     = clamp((centroid - 500) / 1750 * 2 - 1, -1, 1)  — brightness
+ *     w_tempo = 0.35, w_loudness = 0.40, w_cent = 0.25
  *
  *   Eerola & Vuoskoski (2011): tempo, loudness, spectral centroid all
  *   significantly correlate with perceived arousal.
@@ -48,7 +48,7 @@ const W_DYN   = 0.2;
 
 // Arousal weights — tempo reduced so classical music (steady BPM) still shows dynamics
 const W_TEMPO = 0.15;
-const W_RMS   = 0.50;
+const W_LOUDNESS = 0.50;
 const W_CENT  = 0.35;
 
 // Centroid normalization range (Hz) — maps to [-1, +1]
@@ -58,7 +58,8 @@ const CENT_HIGH = 4000;   // bright/treble   → arousal ≈ +1
 class MoodMapper {
   constructor() {
     this._chordLog = [];          // [{t, root, mode}] — sliding window
-    this._keyMode  = 0;           // +1 dur, -1 mol, 0 unknown
+    this._keyMode       = 0;      // smoothed value used in valence formula
+    this._keyModeTarget = 0;      // raw step from key detector (+1 dur, -1 mol, 0 unknown)
     this._bpm      = 0;
 
     // BPM stabilizace — median + octave lock
@@ -71,8 +72,12 @@ class MoodMapper {
     this._transitions = 0;
 
     // Smoothed loudness & brightness for arousal (EMA, ~2s time constant)
-    this._rms      = 0;
+    this._loudness = 0;
     this._centroid = 0;
+
+    // EMA factor for keyMode smoothing. Default ~2.3s half-life. Consumer
+    // modules can crank this up to bypass smoothing (responsiveness slider).
+    this.keySmooth = 0.005;
 
     /** Voláno při aktualizaci (valence, arousal, details). */
     this.onMood = null;
@@ -83,9 +88,11 @@ class MoodMapper {
   /** Z key_hpcp.js onKey — name je "C dur" / "C mol". */
   onKeyUpdate(name /*, corr, top, stable*/) {
     if (!name) return;
-    if (name.endsWith(' dur'))      this._keyMode =  1;
-    else if (name.endsWith(' mol')) this._keyMode = -1;
-    else                            this._keyMode =  0;
+    // Just store the target. The smoothing happens per frame in compute()
+    // so a sudden dur->mol flip does not yank valence by 1.0 in one step.
+    if (name.endsWith(' dur'))      this._keyModeTarget =  1;
+    else if (name.endsWith(' mol')) this._keyModeTarget = -1;
+    else                            this._keyModeTarget =  0;
   }
 
   /** Z chord.js onChord — { name, root, mode, corr }. Jen stabilní akordy! */
@@ -147,29 +154,36 @@ class MoodMapper {
 
   /**
    * @param {object} [audio] — optional live audio features
-   * @param {number} [audio.rms]      — loudness 0..1 (bass+mid+high normalized)
+   * @param {number} [audio.loudness] — 0..1 (bass+mid+high normalized, band-energy proxy)
    * @param {number} [audio.centroid] — spectral centroid in Hz
    */
   compute(audio) {
-    // ── Smooth RMS & centroid with EMA (~2s at 60fps) ──────────────────────
+    // ── Smooth loudness & centroid with EMA (~2s at 60fps) ─────────────────
     if (audio) {
       const α = 0.03;   // ≈ 2s time constant at 60fps
-      this._rms      += ((audio.rms      || 0) - this._rms)      * α;
-      this._centroid += ((audio.centroid  || 0) - this._centroid) * α;
+      this._loudness += ((audio.loudness || 0) - this._loudness) * α;
+      this._centroid += ((audio.centroid || 0) - this._centroid) * α;
     }
+
+    // ── Smooth keyMode toward its target ───────────────────────────────────
+    // Default half-life ~2.3s — slow enough that even when key detector
+    // wobbles every measure, the smoothed value stays near zero instead of
+    // pinging between +1 and -1. Consumer can override this.keySmooth to
+    // bring back instant tracking at high responsiveness.
+    this._keyMode += (this._keyModeTarget - this._keyMode) * this.keySmooth;
 
     // ── Arousal: tempo + loudness + brightness ─────────────────────────────
     const tempoNorm = this._bpm > 0
       ? clamp((this._bpm - BPM_NEUTRAL) / BPM_RANGE, -1, 1)
       : 0;
-    // RMS: 0 → -1, 0.5 → 0, 1.0 → +1
-    const rmsNorm = clamp(this._rms * 2 - 1, -1, 1);
+    // Loudness: 0 → -1, 0.5 → 0, 1.0 → +1
+    const loudnessNorm = clamp(this._loudness * 2 - 1, -1, 1);
     // Centroid: CENT_LOW → -1, CENT_HIGH → +1
     const centNorm = clamp(
       (this._centroid - CENT_LOW) / (CENT_HIGH - CENT_LOW) * 2 - 1, -1, 1);
 
     const arousal = clamp(
-      W_TEMPO * tempoNorm + W_RMS * rmsNorm + W_CENT * centNorm,
+      W_TEMPO * tempoNorm + W_LOUDNESS * loudnessNorm + W_CENT * centNorm,
       -1, 1);
 
     // ── Valence: mode + harmonic content ───────────────────────────────────
@@ -198,7 +212,7 @@ class MoodMapper {
       chordCount:  this._chordLog.length,
       transitions: Math.round(this._transitions),
       tempoNorm,
-      rmsNorm,
+      loudnessNorm,
       centNorm,
     };
 

@@ -185,10 +185,10 @@ class AudioAnalyzer {
 
     // ── Mood mapping (Russell 2D) ──────────────────────────────────────────
     if (this.mood) {
-      // Compute RMS from band averages (0..1 range)
-      const rms = (this.features.bass + this.features.mid + this.features.high) / (3 * 255);
+      // hlasitost odhadnuta jako prumer z basu, stredu a vysek (0..1)
+      const loudness = (this.features.bass + this.features.mid + this.features.high) / (3 * 255);
       const { valence, arousal, details } = this.mood.compute({
-        rms,
+        loudness,
         centroid: this.features.centroid,
       });
       this.features.valence     = valence;

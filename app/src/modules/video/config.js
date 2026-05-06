@@ -16,10 +16,9 @@ export const CLIP_PATHS = [
   'clips/clip_10_steamboat.mp4',
 ];
 
-// Beat-synced switching: after MIN_CLIP_MS we wait for the next beat. If
-// no beat arrives by MAX_CLIP_MS we switch anyway (silence fallback).
-export const MIN_CLIP_MS   = 12000;
-export const MAX_CLIP_MS   = 18000;
+// Per-clip target durations now live in app.js (sharedParams.clipDurations)
+// because the user can change them in the settings panel. The video module
+// reads them from window.parent.sharedParams every loop.
 export const TRANSITION_MS = 800;   // length of the crossfade between clips
 
 // Render buffer size cap. On a 4K projector the backbuffer stops at
