@@ -247,9 +247,8 @@
     </div>
 
     <!-- Settings panel: lets the user swap the audio input without going
-         back to the landing page. Two modes:
-           - connect: dropdown of input devices, switching is instant
-           - tab:     "Re-share tab" button (browser opens its own picker) -->
+         back to the landing page. Both swap options are always shown so
+         the user can switch between microphone and tab share freely. -->
     <aside id="settingsPanel" class="settings-panel hidden">
       <div class="set-title">Settings</div>
 
@@ -258,15 +257,16 @@
         <p class="set-hint">Currently using:</p>
         <p class="set-source" id="setSourceLabel">-</p>
 
-        <!-- visible only when the current source is a microphone / line-in -->
-        <div class="set-source-row hidden" id="setSourceConnectRow">
-          <label for="setDeviceSelect">Switch to:</label>
+        <!-- mic / line-in picker -->
+        <div class="set-source-row" id="setSourceConnectRow">
+          <label for="setDeviceSelect">Switch microphone:</label>
           <select id="setDeviceSelect"></select>
         </div>
 
-        <!-- visible only when the current source is a shared tab -->
-        <div class="set-source-row hidden" id="setSourceTabRow">
-          <button class="btn2" id="btnReshareTab" type="button">Share another tab</button>
+        <!-- tab share trigger -->
+        <div class="set-source-row" id="setSourceTabRow">
+          <label>Share another browser tab:</label>
+          <button class="btn2" id="btnReshareTab" type="button">Share tab</button>
         </div>
 
         <p class="set-source-msg hidden" id="setSourceMsg"></p>

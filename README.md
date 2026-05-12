@@ -55,7 +55,7 @@ Můžete použít i externí HW zařízení (externí zvukovou kartu apod.). Pok
 krecejac_thesis/
   src/                         finální aplikace v1.1
     index.html                 landing + UI
-    app.js                     orchestrátor modulů
+    app.js                     řadič modulů
     app.css
     debug_panel.js
     audio_features/            BPM, beat, tónina, akordy, nálada

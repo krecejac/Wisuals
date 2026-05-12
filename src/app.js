@@ -646,34 +646,27 @@
     }
   }).observe(featuresPanelEl, { attributes: true, attributeFilter: ['class'] });
 
-  // Refresh the source-swap UI to match the current source mode. Called
-  // every time the panel opens so the device list stays fresh (devices
-  // can be plugged/unplugged while the app is running).
+  // Refresh the source-swap UI. Both rows (mic dropdown + tab share button)
+  // are always visible so the user can switch between mic and tab freely.
+  // Called every time the panel opens so the device list stays fresh
+  // (devices can be plugged/unplugged while the app is running).
   async function refreshSourcePanel() {
     setSourceLabel.textContent = footPick.textContent || '-';
     setSourceMsg.classList.add('hidden');
     setSourceMsg.textContent = '';
     setSourceMsg.classList.remove('error');
 
-    // Show the row that matches the current source mode. The other row
-    // is hidden so the user only sees the action that makes sense for
-    // their setup.
-    setSourceConnectRow.classList.toggle('hidden', preparedSource !== 'connect');
-    setSourceTabRow.classList.toggle('hidden',     preparedSource !== 'tab');
-
-    if (preparedSource === 'connect') {
-      // Re-enumerate devices on every open. The user may have plugged in
-      // a USB interface since the last refresh.
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const inputs  = devices.filter(d => d.kind === 'audioinput');
-        const currentId = audioDeviceSel.value;
-        setDeviceSelect.innerHTML = inputs.map((d, idx) =>
-          `<option value="${d.deviceId}"${d.deviceId === currentId ? ' selected' : ''}>${d.label || 'Input ' + (idx + 1)}</option>`
-        ).join('');
-      } catch (err) {
-        showSourceMessage('Could not list inputs.', true);
-      }
+    // Re-enumerate devices on every open. The user may have plugged in
+    // a USB interface since the last refresh.
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const inputs  = devices.filter(d => d.kind === 'audioinput');
+      const currentId = audioDeviceSel.value;
+      setDeviceSelect.innerHTML = inputs.map((d, idx) =>
+        `<option value="${d.deviceId}"${d.deviceId === currentId ? ' selected' : ''}>${d.label || 'Input ' + (idx + 1)}</option>`
+      ).join('');
+    } catch (err) {
+      showSourceMessage('Could not list inputs.', true);
     }
   }
 
@@ -706,6 +699,7 @@
       preparedStream.getTracks().forEach(t => t.stop());
     }
     preparedStream = newStream;
+    preparedSource = 'connect';
     const label = setDeviceSelect.options[setDeviceSelect.selectedIndex].textContent;
     footPick.textContent = label;
     setSourceLabel.textContent = label;
@@ -748,6 +742,7 @@
       preparedStream.getTracks().forEach(t => t.stop());
     }
     preparedStream = boosted;
+    preparedSource = 'tab';
     footPick.textContent = 'shared browser tab';
     setSourceLabel.textContent = 'shared browser tab';
     showSourceMessage('Switched to a new tab.');
