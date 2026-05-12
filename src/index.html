@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wisuals</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+  <!-- LANDING -->
+  <section id="landing" class="view active">
+    <div class="scan" aria-hidden="true"></div>
+
+    <header class="land-head">
+      <div class="land-head-left"></div>
+      <div class="land-head-right glitch" data-text="v1.1">v1.1</div>
+    </header>
+
+    <div class="wrap">
+
+      <div class="land-hero">
+        <h1 class="hero-title">WISUALS</h1>
+        <p class="hero-sub">Web based, easy to use, audio reactive visualiser.</p>
+      </div>
+
+      <div class="warn">
+        <div class="warn-head">
+          <span class="warn-tag">Photosensitivity</span>
+          <span class="warn-sub">epileptic seizure trigger</span>
+        </div>
+        <p>
+          <strong>This app contains rapidly flashing visuals and fast colour changes.</strong>
+          Do not use if you suffer from photosensitive epilepsy or a related condition.
+        </p>
+      </div>
+
+      <p class="lede">
+        Pick how you want to feed audio to the visualiser.
+      </p>
+
+      <div class="connect-options">
+        <div class="connect-row">
+          <div class="big-card" id="connectCard">
+            <div class="big-icon">&#127908;</div>
+            <div class="big-body">
+              <div class="big-title">Connect audio</div>
+              <div class="big-sub">microphone, line-in, system audio</div>
+              <div class="big-picker hidden" id="connectPicker">
+                <label for="audioDevice">input:</label>
+                <select id="audioDevice"></select>
+              </div>
+            </div>
+            <div class="big-side">
+              <span class="status" id="connectStatus" data-status="idle">not set</span>
+              <button class="btn2" id="btnConnectAudio">Allow</button>
+            </div>
+          </div>
+          <button class="help-btn" id="btnHelp" type="button" aria-label="Help" aria-expanded="false">?</button>
+        </div>
+
+        <div class="big-card" id="tabCard">
+          <div class="big-icon">&#9783;</div>
+          <div class="big-body">
+            <div class="big-title">Share a browser tab</div>
+            <div class="big-sub">grab audio from YouTube, Spotify Web, SoundCloud (may not work on Firefox)</div>
+          </div>
+          <div class="big-side">
+            <span class="status" id="tabStatus" data-status="idle">not set</span>
+            <button class="btn2" id="btnTabShare">Share</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="help-panel hidden" id="helpPanel">
+        <h3>How to pick an audio source</h3>
+        <p>
+          The microphone is the easiest input but <span class="help-bad">worst quality</span>.
+          It picks up everything in the room. Use it only to quickly test
+          that the visualiser reacts at all.
+        </p>
+
+        <p><strong>For real music quality, you have two paths:</strong></p>
+
+        <h4>1. Share a browser tab</h4>
+        <p>
+          Easiest if your music is in another browser tab (YouTube, Spotify Web,
+          SoundCloud). Works in Chrome / Brave / Edge. Firefox supports it on
+          Windows and macOS, not on Linux. Audio goes straight from the tab
+          into the app, no extra setup.
+        </p>
+
+        <h4>2. Connect audio with a system audio source</h4>
+        <p>The right input in the dropdown depends on your operating system.</p>
+
+        <p class="help-os"><strong>Linux</strong> — pick <em>Monitor of &lt;Output&gt;</em> from the dropdown.
+          It is built in on Ubuntu / Mint / Fedora, no install needed.
+          Firefox shows it automatically. Chrome sometimes hides it; in that case
+          after granting permission open <code>pavucontrol</code>, find the browser
+          in the <em>Recording</em> tab, and set its input to <em>Monitor of &lt;Output&gt;</em>.</p>
+
+        <p class="help-os"><strong>Windows</strong> — this is the hardest case. Three options:
+        </p>
+        <ul>
+          <li>Enable <em>Stereo Mix</em> in the Sound Control Panel. Some laptops do not have it.</li>
+          <li>Install <a href="https://vb-audio.com/Cable/" target="_blank" rel="noopener">VB-Audio Cable</a> (free). Route your music app through it, then pick <em>CABLE Output</em> here.</li>
+          <li>Use a USB audio interface or a 3.5&nbsp;mm line-in cable into your computer's mic input.</li>
+        </ul>
+
+        <p class="help-os"><strong>macOS</strong> — no built-in option. Install
+          <a href="https://existential.audio/blackhole/" target="_blank" rel="noopener">BlackHole</a>
+          (free virtual audio driver), route audio to it in System Settings, then pick
+          <em>BlackHole 2ch</em> here.</p>
+
+        <h4>Hardware setup (any OS)</h4>
+        <p>
+          USB audio interface, mixer, turntable through a phono pre-amp, 3.5&nbsp;mm
+          line-in. Plug it in, pick the device from the dropdown.
+        </p>
+      </aside>
+
+      <p id="landingError" class="error hidden"></p>
+
+      <div class="launch-bar">
+        <button class="cta cta-big" id="btnLaunch" disabled>LAUNCH &rarr;</button>
+        <span class="foot-pick" id="footPick">nothing selected</span>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- APP VIEW -->
+  <section id="app" class="view">
+
+    <iframe id="moduleFrame" title="Visualizer module"></iframe>
+
+    <!-- Loading overlay shown over the iframe while the next module
+         compiles shaders / loads clips. Module postMessages 'wisuals:ready'
+         when init is done, then we fade this out. -->
+    <div id="moduleLoader" class="module-loader hidden">
+      <div class="loader-spin"></div>
+      <div class="loader-text">Loading <span id="loaderModule">module</span>&hellip;</div>
+    </div>
+
+    <div id="topBar" class="top-bar visible">
+      <div class="bar-section bar-left">
+        <div class="module-buttons">
+          <button class="mod-btn" data-module="retro">Module 1 <span class="mod-sub">retro</span></button>
+          <button class="mod-btn" data-module="flow">Module 2 <span class="mod-sub">mood</span></button>
+          <button class="mod-btn" data-module="video">Module 3 <span class="mod-sub">clips</span></button>
+        </div>
+      </div>
+
+      <div class="bar-section bar-middle">
+        <!-- title attrs serve as tooltips on narrow viewports where the
+             label text is hidden by media queries. wireSlider() in app.js
+             also adds "(double-click resets)" via slider.title, so the
+             label-as-tooltip path here uses the parent slider-group title. -->
+        <div class="slider-group" title="Gain - boost or cut the audio level fed to the visualiser">
+          <label for="sldSensitivity">Gain</label>
+          <input type="range" id="sldSensitivity" min="0.3" max="2.5" step="0.05" value="1.0">
+          <span class="slider-value" id="valSensitivity">1.00</span>
+        </div>
+        <div class="slider-group" title="Responsiveness - how quickly the visualiser reacts to volume changes">
+          <label for="sldResponsiveness">Responsiveness</label>
+          <input type="range" id="sldResponsiveness" min="0.02" max="0.95" step="0.01" value="0.25">
+          <span class="slider-value" id="valResponsiveness">0.25</span>
+        </div>
+        <div class="slider-group" title="Intensity - overall amount of effect (saturation, vignette, beat punch)">
+          <label for="sldIntensity">Intensity</label>
+          <input type="range" id="sldIntensity" min="0.3" max="2.0" step="0.05" value="1.0">
+          <span class="slider-value" id="valIntensity">1.00</span>
+        </div>
+
+        <!-- scenery picker for retro module, hidden outside retro -->
+        <div class="shader-picker hidden" id="retroPicker">
+          <div class="slider-group">
+            <label for="selScenery">Scenery</label>
+            <select class="shader-select" id="selScenery">
+              <option value="auto">Auto cycle</option>
+              <option value="mountains">Mountains</option>
+              <option value="city">City</option>
+              <option value="palms">Palms</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- module 2 (flow / particles) extras: brightness + contrast for projector use. -->
+        <div class="shader-picker hidden" id="flowPicker">
+          <div class="slider-group" title="Brightness - boost the picture for projector setups">
+            <label for="sldBrightness">Brightness</label>
+            <input type="range" id="sldBrightness" min="0.5" max="1.8" step="0.05" value="1.2">
+            <span class="slider-value" id="valBrightness">1.20</span>
+          </div>
+          <div class="slider-group" title="Contrast - punch the colours up to make particles pop">
+            <label for="sldContrast">Contrast</label>
+            <input type="range" id="sldContrast" min="0.5" max="1.8" step="0.05" value="1.2">
+            <span class="slider-value" id="valContrast">1.20</span>
+          </div>
+        </div>
+
+        <!-- shader slots for video module, hidden when module has no shader API -->
+        <div class="shader-picker hidden" id="shaderPicker">
+          <div class="slider-group">
+            <label for="selPrimary">Primary</label>
+            <select class="shader-select" id="selPrimary"></select>
+          </div>
+          <div class="slider-group">
+            <label for="selSecondary">Secondary</label>
+            <select class="shader-select" id="selSecondary"></select>
+          </div>
+          <!-- toggles which clips can play + global clip length. The
+               popover is anchored under this button. -->
+          <button class="icon-btn" id="btnClips" type="button" title="Pick clips">Clips</button>
+        </div>
+      </div>
+
+      <div class="bar-section bar-right">
+        <button class="icon-btn" id="btnDebug" title="Toggle features panel">Features</button>
+        <!-- audio source settings (cog). Click opens a panel showing the
+             current input + a button to change it. Same on every module. -->
+        <button class="icon-btn icon-only" id="btnSettings" title="Audio source" aria-label="Audio source">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+        <button class="icon-btn icon-only" id="btnFullscreen" title="Fullscreen" aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btnExit" title="Back to landing page">Exit</button>
+      </div>
+    </div>
+
+    <div id="loadError" class="load-error hidden">
+      <div class="load-error-card">
+        <h2>Visualizer can't start.</h2>
+        <p class="load-error-msg" id="loadErrorMsg"></p>
+        <p class="load-error-fix" id="loadErrorFix"></p>
+        <div class="load-error-actions">
+          <button class="btn2" id="loadErrorBack">Back to landing</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings panel: lets the user swap the audio input without going
+         back to the landing page. Two modes:
+           - connect: dropdown of input devices, switching is instant
+           - tab:     "Re-share tab" button (browser opens its own picker) -->
+    <aside id="settingsPanel" class="settings-panel hidden">
+      <div class="set-title">Settings</div>
+
+      <div class="set-section">
+        <div class="set-section-title">Audio source</div>
+        <p class="set-hint">Currently using:</p>
+        <p class="set-source" id="setSourceLabel">-</p>
+
+        <!-- visible only when the current source is a microphone / line-in -->
+        <div class="set-source-row hidden" id="setSourceConnectRow">
+          <label for="setDeviceSelect">Switch to:</label>
+          <select id="setDeviceSelect"></select>
+        </div>
+
+        <!-- visible only when the current source is a shared tab -->
+        <div class="set-source-row hidden" id="setSourceTabRow">
+          <button class="btn2" id="btnReshareTab" type="button">Share another tab</button>
+        </div>
+
+        <p class="set-source-msg hidden" id="setSourceMsg"></p>
+      </div>
+    </aside>
+
+    <!-- Clip picker popover (module 3). Anchored under the "Clips" button
+         in the top bar. Holds the global Length slider + 10 clip toggles. -->
+    <aside id="clipPopover" class="clip-popover hidden">
+      <div class="clip-popover-title">Clips</div>
+
+      <div class="clip-length-row">
+        <label for="sldClipDuration">Length</label>
+        <input type="range" id="sldClipDuration" min="4000" max="30000" step="500" value="15000">
+        <span class="clip-length-val" id="valClipDuration">15.0 s</span>
+      </div>
+
+      <p class="set-hint">Tick which clips may play.</p>
+      <div class="clip-list" id="clipList"></div>
+    </aside>
+
+    <aside id="featuresPanel" class="features-panel hidden">
+      <div class="feat-title">Features</div>
+
+      <div class="feat-section">
+        <div class="feat-section-title">Energy</div>
+        <div class="dbg-bar-row"><span class="dbg-label">Bass</span><div class="dbg-track"><div class="dbg-fill bass" id="hudBass"></div></div></div>
+        <div class="dbg-bar-row"><span class="dbg-label">Mid</span><div class="dbg-track"><div class="dbg-fill mid" id="hudMid"></div></div></div>
+        <div class="dbg-bar-row"><span class="dbg-label">High</span><div class="dbg-track"><div class="dbg-fill high" id="hudHigh"></div></div></div>
+        <div class="dbg-bar-row"><span class="dbg-label">Loudness</span><div class="dbg-track"><div class="dbg-fill loudness" id="hudLoudness"></div></div></div>
+      </div>
+
+      <div class="feat-section">
+        <div class="feat-section-title">Spectral</div>
+        <div class="dbg-bar-row"><span class="dbg-label">Centroid</span><div class="dbg-track centroid-track"><div class="centroid-dot" id="hudCentroid"></div><span class="scale-tag scale-lo">low</span><span class="scale-tag scale-hi">hi</span></div></div>
+        <div class="dbg-bar-row"><span class="dbg-label">Flux</span><canvas class="flux-spark" id="hudFlux" width="180" height="22"></canvas></div>
+      </div>
+
+      <div class="feat-section">
+        <div class="feat-section-title">Rhythm</div>
+        <div class="dbg-row"><span class="dbg-label">BPM</span><span class="dbg-val" id="hudBpm">-</span></div>
+        <div class="dbg-row"><span class="dbg-label">Mode</span><span class="dbg-val" id="hudMode">BPM</span></div>
+        <div class="dbg-bar-row"><span class="dbg-label">Beat</span><div class="dbg-track beat-track"><div class="dbg-fill beat" id="hudBeatDot"></div></div></div>
+      </div>
+
+      <div class="feat-section">
+        <div class="feat-section-title">Harmony</div>
+        <div class="chroma-row">
+          <span class="dbg-label">Chroma</span>
+          <div class="chroma-block">
+            <div class="chroma-bars" id="hudChroma">
+              <div class="chroma-bar"></div><div class="chroma-bar"></div><div class="chroma-bar"></div>
+              <div class="chroma-bar"></div><div class="chroma-bar"></div><div class="chroma-bar"></div>
+              <div class="chroma-bar"></div><div class="chroma-bar"></div><div class="chroma-bar"></div>
+              <div class="chroma-bar"></div><div class="chroma-bar"></div><div class="chroma-bar"></div>
+            </div>
+            <div class="chroma-notes">
+              <span>C</span><span>C#</span><span>D</span><span>D#</span><span>E</span><span>F</span><span>F#</span><span>G</span><span>G#</span><span>A</span><span>A#</span><span>B</span>
+            </div>
+          </div>
+        </div>
+        <div class="dbg-row"><span class="dbg-label">Key</span><span class="dbg-val" id="hudKey">-</span></div>
+        <div class="dbg-row"><span class="dbg-label">Chord</span><span class="dbg-val" id="hudChord">-</span></div>
+      </div>
+
+      <div class="feat-section">
+        <div class="feat-section-title">Emotion</div>
+        <div class="dbg-row"><span class="dbg-label">Mood</span><span class="dbg-val" id="hudMood">-</span></div>
+        <div class="mood-plot" aria-hidden="true">
+          <div class="mood-axis h"></div>
+          <div class="mood-axis v"></div>
+          <span class="mood-ql tl">angry</span>
+          <span class="mood-ql tr">happy</span>
+          <span class="mood-ql bl">sad</span>
+          <span class="mood-ql br">calm</span>
+          <div class="mood-dot" id="hudMoodDot"></div>
+          <div class="mood-na-overlay hidden" id="hudMoodNa">NOT DESIGNED<br>FOR THIS MODULE</div>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <script src="audio_features/bpm_core.js"></script>
+  <script src="audio_features/bpm.js"></script>
+  <script src="audio_features/hpcp_chroma.js"></script>
+  <script src="audio_features/key_core.js"></script>
+  <script src="audio_features/key_hpcp.js"></script>
+  <script src="audio_features/chord_core.js"></script>
+  <script src="audio_features/chord.js"></script>
+  <script src="audio_features/beat_core.js"></script>
+  <script src="audio_features/beat.js"></script>
+  <script src="audio_features/mood.js"></script>
+  <script src="audio_features/AudioAnalyzer.js?v=2"></script>
+
+  <script src="debug_panel.js?v=2"></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>
